@@ -2479,12 +2479,15 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function stopSpeech() { stopClip(); if (SPEECH) try { speechSynthesis.cancel(); } catch (e) {} }
   function speak(t) {
     stopSpeech(); var txt = sayText(t), A = window.OSC_AUDIO;
-    if (A) { var keys = sentences(txt).map(fnvKey);
-      if (keys.length && keys.every(function (k) { return A[k]; })) {
+    if (A) { var parts = sentences(txt), keys = parts.map(fnvKey), have = keys.filter(function (k) { return A[k]; }).length;
+      if (have) {
+        // play recorded sentences in order; a sentence with live numbers (your readings) is spoken by the browser voice in its place
         var c = { stop: false, i: 0, a: new Audio() }; CLIP = c;
-        var fail = function () { if (!c.stop) { c.stop = true; if (CLIP === c) CLIP = null; ttsSpeak(txt); } };
-        var next = function () { if (c.stop) return; if (c.i >= keys.length) { if (CLIP === c) CLIP = null; return; } c.a.src = A[keys[c.i++]]; var pr = c.a.play(); if (pr && pr.catch) pr.catch(fail); };
-        c.a.onended = next; c.a.onerror = fail; next(); return; } }
+        var next = function () { if (c.stop) return; if (c.i >= keys.length) { if (CLIP === c) CLIP = null; return; } var j = c.i++;
+          if (A[keys[j]]) { c.a.src = A[keys[j]]; var pr = c.a.play(); if (pr && pr.catch) pr.catch(function () { if (!c.stop) next(); }); return; }
+          if (!SPEECH) { next(); return; }
+          try { var u = new SpeechSynthesisUtterance(parts[j]); VOICE = VOICE || pickVoice(); if (VOICE) u.voice = VOICE; u.rate = 0.95; u.pitch = 1.05; u.onend = u.onerror = function () { if (!c.stop) next(); }; speechSynthesis.speak(u); } catch (e) { next(); } };
+        c.a.onended = next; c.a.onerror = function () { if (!c.stop) next(); }; next(); return; } }
     ttsSpeak(txt);
   }
   function stepSpeech() { var s = ST.proj.steps[ST.step]; return s.title + '. ' + $('#stext').textContent + ' Why: ' + $('#swhy').textContent; }
