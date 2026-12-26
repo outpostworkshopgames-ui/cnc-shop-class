@@ -2344,16 +2344,28 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     function lbl() { b.textContent = CERTMODE ? 'CERTIFIED MODE: ON' : 'Certified mode: off'; b.classList.toggle('primary', CERTMODE); b.title = 'Certified mode turns Show me off and starts every job fresh, so finished jobs count toward your certificate.'; }
     b.onclick = function () { CERTMODE = !CERTMODE; try { localStorage.setItem('oscCertMode', CERTMODE ? '1' : '0'); } catch (e) {} lbl(); };
     lbl(); bar.appendChild(b); bar.appendChild(b2);
+    var b3 = el('button', 'btn', 'Enter a code'); b3.type = 'button'; b3.onclick = function () { askCode('Project packs'); }; bar.appendChild(b3);
   }
   // ---------- pack unlock codes (light lock: hashed codes checked in the page) ----------
-  var PACK_HASH = { 'Make Your Own Vise Stops': 'a90043c4', 'Build Your Own Vise': '5f58eb88', 'Chess Set': 'c4e6624c', 'Battle Bot Build': '80ba2db' }, ALL_HASH = '20e3b8e6';
+  var PACK_HASH = { 'Make Your Own Vise Stops': 'a90043c4', 'Build Your Own Vise': '5f58eb88', 'Chess Set': 'c4e6624c', 'Battle Bot Build': '80ba2db' }, ALL_HASH = '20e3b8e6', TEST_HASH = '2a7ab8c5';
   function unlockedList() { try { return JSON.parse(localStorage.getItem('oscUnlock') || '[]'); } catch (e) { return []; } }
   function packUnlocked(name) { var l = unlockedList(); return l.indexOf(name) >= 0 || l.indexOf('*') >= 0; }
   function tryCode(name, code) {
     var h = OSC_PACKS.hash(code), l = unlockedList();
+    if (h === TEST_HASH) { l.push('*'); try { localStorage.setItem('oscTester', '1'); localStorage.setItem('oscUnlock', JSON.stringify(l)); } catch (e) {} testerBar(); return 'all'; }
     if (h === ALL_HASH) l.push('*'); else if (h === PACK_HASH[name]) l.push(name);
     else { var other = Object.keys(PACK_HASH).filter(function (n) { return PACK_HASH[n] === h; })[0]; if (!other) return null; l.push(other); name = other; }
     try { localStorage.setItem('oscUnlock', JSON.stringify(l)); } catch (e) {} return h === ALL_HASH ? 'all' : name;
+  }
+  function isTester() { try { return localStorage.getItem('oscTester') === '1'; } catch (e) { return false; } }
+  // owner tester tools: fill every step with the right answers so a whole job can be checked in seconds (never counts for the certificate)
+  function testerBar() {
+    if (!isTester() || $('#btnFillAll')) return; var jb = $('#btnJob'); if (!jb) return;
+    var b = el('button', 'btn', 'TESTER: fill all'); b.id = 'btnFillAll'; b.type = 'button'; b.title = 'Owner test tool: fills every step with the right answers. Never counts for the certificate.';
+    b.onclick = function () { var p = ST.proj; if (!p) return; var cur = ST.step, keep = ST.certRun; ST.certRun = false;
+      for (var i = 0; i < p.steps.length; i++) { ST.step = i; renderStep(); showMe(); checkUnit(i, true); }
+      ST.certRun = keep; ST.shown = p.steps.map(function () { return true; }); ST.step = p.steps.length - 1; renderStep(); resetSim(); feedback([['tip', 'Tester: every step filled with the right answers. Hit CYCLE START to run it. This run never counts for the certificate.']]); };
+    jb.parentNode.insertBefore(b, jb.nextSibling);
   }
   function askCode(name) {
     var o = el('div', 'syspick'); o.setAttribute('role', 'dialog'); o.style.cssText = 'position:fixed;inset:0;background:rgba(3,8,14,.78);display:flex;align-items:center;justify-content:center;z-index:80';
@@ -2384,8 +2396,10 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     o.onclick = function (e) { if (e.target === o) o.remove(); };
     row.appendChild(bi); row.appendChild(bm); row.appendChild(bx); c.appendChild(row); o.appendChild(c); document.body.appendChild(o);
   }
+  var CODE_URL_DONE = false;
   function renderHome() {
-    $('#home').hidden = false; $('#play').hidden = true; certModeBtn();
+    if (!CODE_URL_DONE) { CODE_URL_DONE = true; try { var cm = /[?&#]code=([^&]+)/.exec(location.search + location.hash); if (cm) tryCode('Project packs', decodeURIComponent(cm[1])); } catch (e) {} }
+    $('#home').hidden = false; $('#play').hidden = true; certModeBtn(); testerBar();
     document.querySelectorAll('.modebtn').forEach(function (b) { b.classList.toggle('on', b.dataset.m === ST.mode); });
     var g = $('#cards'); g.innerHTML = '';
     var pbar = $('#packbar'); if (!pbar) { pbar = el('div', 'packbar'); pbar.id = 'packbar'; g.parentNode.insertBefore(pbar, g); }
