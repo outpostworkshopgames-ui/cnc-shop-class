@@ -1765,7 +1765,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   }
   // ---------- save your place ----------
   function saveKey() { return 'oscSave:' + (ST.proj && ST.proj.id); }
-  function saveProgress() { try { if (!ST.proj) return; localStorage.setItem(saveKey(), JSON.stringify({ steps: ST.proj.free ? ST.proj.steps.map(function (s) { return s.type; }) : undefined, step: ST.step, units: ST.units, checked: ST.checked, r: ST.proj.mach && ST.proj.mach.r, t: Date.now() })); } catch (e) {} }
+  function saveProgress() { try { if (!ST.proj) return; localStorage.setItem(saveKey(), JSON.stringify({ steps: ST.proj.free ? ST.proj.steps.map(function (s) { return s.type; }) : undefined, step: ST.step, units: ST.units, checked: ST.checked, shown: ST.shown || [], r: ST.proj.mach && ST.proj.mach.r, t: Date.now() })); } catch (e) {} }
   function loadProgress(p) { try { var d = JSON.parse(localStorage.getItem('oscSave:' + p.id) || 'null'); if (!d || !d.units || d.units.length !== p.steps.length) return null; return d; } catch (e) { return null; } }
   // ---------- free program: your own part ----------
   var FREE_UNITS = [['face', 'FACE', 'Face mill'], ['profile', 'PROFILE', 'Profile (line unit)'], ['pocket', 'POCKET', 'Pocket'], ['drill', 'DRILL / TAP', 'Holes'], ['bolt', 'BOLT CIRCLE', 'Bolt circle'], ['mchamfer', 'CHAMFER', 'Chamfer']];
@@ -1804,14 +1804,14 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   }
   function openProject(p) {
     if (p.free) { p.steps = [p.steps[0]]; var sv0 = null; try { sv0 = JSON.parse(localStorage.getItem('oscSave:' + p.id) || 'null'); } catch (e) {} if (sv0 && sv0.steps) sv0.steps.forEach(function (ty, k) { if (k > 0) p.steps.push(freeStep(ty)); }); }
-    ST.proj = p; ST.step = 0; ST.units = p.steps.map(blankUnit); ST.checked = p.steps.map(function () { return false; }); ST.sim = null;
+    ST.proj = p; ST.step = 0; ST.units = p.steps.map(blankUnit); ST.checked = p.steps.map(function () { return false; }); ST.shown = []; ST.sim = null;
     $('#home').hidden = true; $('#play').hidden = false;
     $('#pname').textContent = p.name; $('#pmode').textContent = p.mode === 'mill' ? 'CNC MILL' : 'CNC LATHE';
     var pr = $('#print'); pr.innerHTML = ''; pr.appendChild(drawPrint(p, false));
     $('#results').innerHTML = ''; $('#results').hidden = true;
     showPrintTab(false);
     var sv = loadProgress(p), resumed = false;
-    if (sv && (sv.step > 0 || sv.checked.some(function (c) { return c; }))) { ST.units = sv.units; ST.checked = sv.checked; ST.step = Math.min(sv.step, p.steps.length - 1); if (sv.r && p.mach) p.mach.r = sv.r; resumed = true; }
+    if (sv && (sv.step > 0 || sv.checked.some(function (c) { return c; }))) { ST.units = sv.units; ST.checked = sv.checked; ST.shown = sv.shown || []; ST.step = Math.min(sv.step, p.steps.length - 1); if (sv.r && p.mach) p.mach.r = sv.r; resumed = true; }
     if (p.free) applyStock();
     renderTools(); renderStep(); resetSim();
     if (resumed) { var rb0 = $('#fb'); rb0.innerHTML = ''; var m0 = el('div', 'msg tip'); m0.appendChild(document.createTextNode('Welcome back. You are on step ' + (ST.step + 1) + ', right where you left off. ')); var so0 = el('button', 'btn sm', 'Start over'); so0.onclick = function () { try { localStorage.removeItem(saveKey()); } catch (e) {} if (p.mach) p.mach.r = 2.54; openProject(p); }; m0.appendChild(so0); rb0.appendChild(m0); }
@@ -1825,7 +1825,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     setTimeout(saveProgress, 0); setTimeout(function () { if (ST.tab === 'tabProg') renderConv(); }, 0); setTimeout(function () { if (ST.showPath && !ST.anim) drawSim(); }, 0);
     var p = ST.proj, s = p.steps[ST.step], u = ST.units[ST.step];
     var dots = $('#dots'); dots.innerHTML = '';
-    p.steps.forEach(function (st, i) { var d = el('button', 'dot' + (i === ST.step ? ' cur' : '') + (ST.checked[i] ? ' ok' : ''), String(i + 1)); d.title = st.title; d.onclick = function () { ST.step = i; renderStep(); }; dots.appendChild(d); });
+    p.steps.forEach(function (st, i) { var d = el('button', 'dot' + (i === ST.step ? ' cur' : '') + (ST.checked[i] ? ' ok' : ''), String(i + 1)); d.title = st.title; d.onclick = function () { var fu = ST.checked.indexOf(false); if (fu >= 0 && i > fu) { ST.step = fu; renderStep(); feedback([['warn', 'Locked. Finish step ' + (fu + 1) + ' (' + p.steps[fu].title + ') first. Tap Check step to see what is still wrong.']]); return; } ST.step = i; renderStep(); }; dots.appendChild(d); });
     $('#stitle').textContent = 'Step ' + (ST.step + 1) + ' of ' + p.steps.length + ': ' + s.title;
     $('#sunit').textContent = LABEL[s.type] + ' UNIT';
     var txt = s.text;
@@ -2029,6 +2029,58 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     requestAnimationFrame(step);
   }
 
+  function efIntro() {
+    var seen = false; try { seen = localStorage.getItem('oscEfIntro') === '1'; } catch (e) {}
+    var d = el('details', 'effig efintro'); if (!seen) d.open = true; d.appendChild(el('summary', null, '\u25b6 Watch first: what an edge finder does (15 sec)'));
+    var cv = el('canvas', 'efintroc'); cv.width = 520; cv.height = 250; cv.style.width = '100%'; cv.style.maxWidth = '520px'; cv.style.display = 'block'; cv.style.background = '#0b1622'; cv.style.borderRadius = '8px';
+    cv.setAttribute('aria-label', 'Animation: an edge finder spins and wobbles, runs true as it touches the edge, then kicks sideways');
+    var cap = el('div', 'efcap'); cap.style.cssText = 'margin:6px 0 2px;font-weight:600;color:#ffd23f;min-height:2.6em';
+    d.appendChild(cv); d.appendChild(cap);
+    var steps = [
+      [0, 3, 'Seen from above, like the simulation. The edge finder spins at about 1000 RPM. The tip is on a spring, so it wobbles off center.'],
+      [3, 7, 'Jog slowly toward the edge. As the tip starts to rub the part, the wobble gets smaller and smaller.'],
+      [7, 9.5, 'Now it runs true: the tip is centered, no wobble. You are touching the edge. Finest step only from here.'],
+      [9.5, 12, 'One more tiny step and it KICKS: the tip jumps sideways, away from the way the spindle is turning. Stop and record that number.'],
+      [12, 15, 'The spindle center is now one tip radius off the edge (0.100 in on a 0.200 in tip). That is why you add or subtract the radius.']];
+    var t0 = null, raf = 0;
+    function draw(ts) {
+      if (!cv.isConnected) return; if (!d.open) { raf = requestAnimationFrame(draw); t0 = null; return; }
+      if (t0 == null) t0 = ts; var t = ((ts - t0) / 1000) % 15, g = cv.getContext('2d'), W = cv.width, H = cv.height;
+      g.clearRect(0, 0, W, H); g.font = '12px system-ui';
+      var cur = steps.filter(function (s) { return t >= s[0] && t < s[1]; })[0]; cap.textContent = cur ? cur[2] : '';
+      var ph = (ts / 1000) * 2 * Math.PI * 4;
+      // ---- big TOP VIEW (same view as the simulation) ----
+      var edge = 300, cyy = 125, R = 22;
+      g.fillStyle = '#9fb3c8'; g.fillRect(edge, 30, 200, 190); g.fillStyle = '#e8f1f8'; g.fillText('PART (seen from above)', edge + 30, 210);
+      g.strokeStyle = '#ffd23f'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(edge, 20); g.lineTo(edge, 232); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#ffd23f'; g.fillText('edge', edge - 34, 244);
+      var x = t < 3 ? 90 : t < 7 ? 90 + (edge - R - 90) * Math.min(1, (t - 3) / 3.4) : edge - R;
+      var wob = t < 3 ? 14 : t < 7 ? Math.max(0, 14 * (1 - (t - 3) / 3.6)) : 0;
+      var kick = t >= 9.5, ko = kick ? Math.min(30, (t - 9.5) * 140) : 0;
+      // spindle center mark + CW arrow
+      g.strokeStyle = '#6ff2d8'; g.lineWidth = 2; g.beginPath(); g.arc(x, cyy, R + 12, -2.6, -0.5); g.stroke();
+      var ax = x + (R + 12) * Math.cos(-0.5), ay = cyy + (R + 12) * Math.sin(-0.5); g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax - 9, ay - 3); g.lineTo(ax - 2, ay - 10); g.closePath(); g.fillStyle = '#6ff2d8'; g.fill();
+      g.fillText('spindle turns', x - R - 112, cyy - 4); g.fillText('clockwise (M3)', x - R - 112, cyy + 12);
+      // tip: wobble orbit, or kicked toward the back (+Y = up on screen) for a CW spindle touching the left side
+      var tx = x + (kick ? 0 : Math.cos(ph) * wob), ty = cyy + (kick ? -ko : Math.sin(ph) * wob);
+      g.strokeStyle = kick ? '#ff6b6b' : wob > 0.8 ? '#e8f1f8' : '#49e08b'; g.lineWidth = 3; g.beginPath(); g.arc(tx, ty, R, 0, 7); g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, cyy, 2.5, 0, 7); g.fill();
+      if (wob > 0.8) { g.strokeStyle = 'rgba(232,241,248,.25)'; g.lineWidth = 1; g.beginPath(); g.arc(x, cyy, R + wob, 0, 7); g.stroke(); }
+      if (kick) { g.strokeStyle = '#ff6b6b'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, cyy); g.lineTo(tx, ty + R * 0.2); g.stroke(); g.fillStyle = '#ff6b6b'; g.font = 'bold 14px system-ui'; g.fillText('KICK!', tx - 18, ty - R - 8); g.font = '12px system-ui'; }
+      g.fillStyle = kick ? '#ff6b6b' : wob > 0.8 ? '#e8f1f8' : '#49e08b'; g.font = 'bold 13px system-ui'; g.fillText(kick ? 'KICKED: stop, record it' : wob > 0.8 ? 'WOBBLING: not touching yet' : 'RUNNING TRUE: touching', 12, 22); g.font = '12px system-ui';
+      if (t >= 12) { g.strokeStyle = '#6ff2d8'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, cyy + 40); g.lineTo(edge, cyy + 40); g.stroke(); g.fillStyle = '#6ff2d8'; g.fillText('1 tip radius', x - 90, cyy + 44); }
+      // ---- small SIDE VIEW inset (what you see standing at the machine) ----
+      var ox = 12, oy = 150, iw = 120, ih = 92; g.fillStyle = '#132131'; g.fillRect(ox, oy, iw, ih); g.fillStyle = '#93b2c9'; g.font = '10px system-ui'; g.fillText('side view', ox + 6, oy + ih - 6);
+      var sx = ox + 60, sw = Math.max(0, wob) * 0.4; g.fillStyle = '#5f6b78'; g.fillRect(sx - 14, oy + 6, 28, 16); g.fillStyle = '#9fb3c8'; g.fillRect(sx - 6, oy + 22, 12, 32);
+      g.fillStyle = '#ffd23f'; g.fillRect(sx - 6, oy + 54, 12, 3);
+      var tipx = sx + (kick ? 7 : Math.sin(ph) * sw); g.fillStyle = kick ? '#ff6b6b' : wob > 0.8 ? '#e8f1f8' : '#49e08b'; g.fillRect(tipx - 5, oy + 57, 10, 20);
+      g.fillStyle = '#9fb3c8'; g.fillRect(ox + 84, oy + 60, 36, 24);
+      raf = requestAnimationFrame(draw);
+    }
+    raf = requestAnimationFrame(draw);
+    d.addEventListener('toggle', function () { if (!d.open) { try { localStorage.setItem('oscEfIntro', '1'); } catch (e) {} } });
+    return d;
+  }
   function edgeFinderFig() {
     var d = el('details', 'effig'), sm = el('summary', null, 'What an edge finder looks like (and the two common sizes)'); d.appendChild(sm);
     var box = el('div'); box.innerHTML = '<svg viewBox="0 0 520 210" width="100%" style="max-width:520px;display:block" role="img" aria-label="Two edge finders side by side: a standard one with a 0.200 inch tip and a big one with a 0.500 inch tip">' +
@@ -2053,6 +2105,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     var wrap = el('div', 'efp');
     var szr = el('div', 'efrow'); szr.appendChild(el('span', 'fl', 'Edge finder tip'));
     [[2.54, 'Standard 0.200 in (5.08 mm)'], [6.35, 'Big 0.500 in (12.7 mm)']].forEach(function (o) { var b = el('button', 'btn sm' + (Math.abs(ST.proj.mach.r - o[0]) < 1e-6 ? ' on' : ''), o[1]); b.onclick = function () { if (Math.abs(ST.proj.mach.r - o[0]) < 1e-6) return; ST.proj.mach.r = o[0]; u.rec = {}; u.side = ''; ST.checked[ST.step] = false; renderStep(); feedback([['tip', 'Switched to the ' + o[1] + ' tip. Its radius is ' + Lu(o[0]) + ', so every kick reading lands ' + Lu(o[0]) + ' off the edge. Readings start over.']]); }; szr.appendChild(b); });
+    wrap.appendChild(efIntro());
     wrap.appendChild(szr);
     wrap.appendChild(edgeFinderFig());
     var sides = el('div', 'efrow'); sides.appendChild(el('span', 'fl', 'Side you are finding'));
@@ -2211,11 +2264,18 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function drawFinder(V) {
     var u = ST.units[ST.step]; if (!u || !u.side || !V) return;
     var m = ST.proj.mach, cx = (m.xl + m.xr) / 2, cy = (m.yf + m.yb) / 2, x = V.PX(u.mx - cx), y = V.PY(u.my - cy), st = efState(u), r = Math.max(4, m.r * V.sc);
-    var off = st.kick ? r * 0.5 : 0;
+    var ap = { left: [1, 0], right: [-1, 0], front: [0, 1], back: [0, -1] }[u.side] || [1, 0];
+    // CW spindle (M3, seen from above): at the contact the tip surface moves along (-z x d); the part's friction throws the tip the other way, z x d = (-dy, dx)
+    var kx = -ap[1], ky = ap[0], off = st.kick ? r * 0.9 : 0;
+    var gap = Math.abs(ap[0] ? (ap[0] > 0 ? m.xl - u.mx : u.mx - m.xr) : (ap[1] > 0 ? m.yf - u.my : u.my - m.yb)) - m.r;
+    var wob = (!st.kick && !st.past && gap > 0.02) ? Math.min(r * 0.6, Math.max(1.5, gap * V.sc * 0.25)) : 0;
     g2.fillStyle = 'rgba(120,130,140,.5)'; g2.beginPath(); g2.arc(x, y, r * 3.3, 0, 7); g2.fill();
-    g2.strokeStyle = st.kick ? '#ff6b6b' : st.past ? '#ff3b3b' : '#49e08b'; g2.lineWidth = 3; g2.beginPath(); g2.arc(x + off, y, r, 0, 7); g2.stroke();
+    if (wob) { g2.strokeStyle = 'rgba(73,224,139,.35)'; g2.lineWidth = 2; g2.beginPath(); g2.arc(x - ap[0] * wob, y + ap[1] * wob, r, 0, 7); g2.stroke(); g2.beginPath(); g2.arc(x + ap[0] * wob, y - ap[1] * wob, r, 0, 7); g2.stroke(); }
+    g2.strokeStyle = st.kick ? '#ff6b6b' : st.past ? '#ff3b3b' : '#49e08b'; g2.lineWidth = 3; g2.beginPath(); g2.arc(x + kx * off, y - ky * off, r, 0, 7); g2.stroke();
+    if (st.kick) { g2.strokeStyle = '#ffd23f'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(x, y); g2.lineTo(x + kx * off * 2.2, y - ky * off * 2.2); g2.stroke(); }
+    g2.fillStyle = 'rgba(11,22,34,.85)'; g2.fillRect(6, 6, 300, 40);
     g2.fillStyle = '#6ff2d8'; g2.font = 'bold 13px ui-monospace,monospace'; g2.fillText('X ' + efD(u.mx) + '   Y ' + efD(u.my) + (U.inch ? '  in' : '  mm'), 12, 20);
-    g2.fillStyle = st.kick ? '#ff6b6b' : '#49e08b'; g2.fillText(st.kick ? 'KICKED' : st.past ? 'PAST THE EDGE' : 'SPINNING TRUE', 12, 38);
+    g2.fillStyle = st.kick ? '#ff6b6b' : '#49e08b'; g2.fillText(st.kick ? 'KICKED (tip jumped sideways)' : st.past ? 'PAST THE EDGE' : (wob ? 'WOBBLING (not touching yet)' : 'SPINNING TRUE'), 12, 38);
   }
 
   function sfp(a) { return a[0] + ' / ' + (U.inch ? trimN(a[1] / 25.4, 1) : a[1]); }
@@ -2368,6 +2428,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function markDot() { var d = document.querySelectorAll('#dots .dot')[ST.step]; if (d) d.classList.toggle('ok', ST.checked[ST.step]); }
   function showMe() {
     var s = ST.proj.steps[ST.step], u = ST.units[ST.step];
+    ST.shown = ST.shown || []; ST.shown[ST.step] = true; saveProgress();
     if (s.checklist) { u.ticks = s.checklist.map(function () { return true; }); renderStep(); return; }
     if (s.type === 'tooloff') { Object.keys(ST.proj.toolLen).forEach(function (t) { u.rec[t] = toolTouch(t); u['h' + t] = String(toolH(t)); }); renderStep(); feedback([['tip', 'Filled in. Each H is that tool\u2019s touch Z, minus the paper, minus the stock still to face off.']]); return; }
     if (s.type === 'edgefind' && u.method === 'probe') { u.rec = probeWant(); renderStep(); feedback([['tip', 'Filled in the four probe readings. With a probe they are the actual edges, because the control already allows for the ball size.']]); return; }
@@ -2391,7 +2452,13 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     return String(t).replace(/\u2212/g, 'minus ').replace(/Ø/g, 'diameter ').replace(/±/g, 'plus or minus ').replace(/(\d) mm\/min\b/g, '$1 millimeters per minute').replace(/(\d) in\/min\b/g, '$1 inches per minute')
       .replace(/(\d) mm\/rev\b/g, '$1 millimeters per rev').replace(/(\d) in\/rev\b/g, '$1 inches per rev').replace(/(\d) mm\b/g, '$1 millimeters').replace(/(\d) in\b/g, '$1 inches').replace(/\bG54\b/g, 'G 54').replace(/\bRPM\b/g, 'R P M').replace(/(^|[\s(])\.(\d)/g, '$1 point $2');
   }
-  function speak(t) { if (!SPEECH) return; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(sayText(t)); u.rate = 1.0; speechSynthesis.speak(u); } catch (e) {} }
+  var VOICE = null;
+  function pickVoice() { if (!SPEECH) return null; var vs = speechSynthesis.getVoices().filter(function (v) { return /^en/i.test(v.lang); }); if (!vs.length) return null;
+    var pref = [/aria.*natural|jenny.*natural|michelle.*natural|ava.*natural|emma.*natural/i, /natural|neural|online/i, /google us english/i, /samantha|ava|allison|susan|zira|female|karen|serena|moira|tessa/i];
+    for (var i = 0; i < pref.length; i++) { var hit = vs.filter(function (v) { return pref[i].test(v.name) && !/\b(guy|davis|tony|jason|christopher|eric|andrew|brian|roger|steffan|mark|david|daniel|alex|fred)\b/i.test(v.name); })[0]; if (hit) return hit; }
+    return vs[0]; }
+  if (SPEECH) { try { speechSynthesis.onvoiceschanged = function () { VOICE = pickVoice(); }; VOICE = pickVoice(); } catch (e) {} }
+  function speak(t) { if (!SPEECH) return; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(sayText(t)); VOICE = VOICE || pickVoice(); if (VOICE) u.voice = VOICE; u.rate = 0.95; u.pitch = 1.05; speechSynthesis.speak(u); } catch (e) {} }
   function stepSpeech() { var s = ST.proj.steps[ST.step]; return s.title + '. ' + $('#stext').textContent + ' Why: ' + $('#swhy').textContent; }
   function markBad() {
     var bad = (ST.bad && ST.bad[ST.step]) || [];
@@ -3084,6 +3151,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     var probs = []; p.steps.forEach(function (s, i) { var c = checkUnit(i, true); if (c.errs.length && c.errs[0] !== 'checklist') probs.push('Step ' + (i + 1) + ' (' + s.title + '): ' + c.errs[0]); });
     if (probs.length) { var pb = el('div', 'msg err'); pb.appendChild(el('b', null, 'Where it went wrong: ')); probs.slice(0, 4).forEach(function (t) { pb.appendChild(el('div', null, t)); }); r.appendChild(pb); }
     r.appendChild(el('div', 'stars', '★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars)));
+    if (pass) { var helped = (ST.shown || []).map(function (v, i) { return v ? i + 1 : 0; }).filter(Boolean); r.appendChild(el('div', 'msg ' + (helped.length ? 'tip' : 'ok'), helped.length ? 'Completed with help: Show me was used on step' + (helped.length > 1 ? 's ' : ' ') + helped.join(', ') + '. Run it again without Show me to earn the solo badge.' : 'SOLO BADGE: you completed every step yourself, with no Show me. ' + new Date().toLocaleDateString())); }
     var grid = el('div', 'stats');
     [['Accuracy', Math.round(gr.acc * 1000) / 10 + '%'], ['Cycle time', fmtT(sim.time)], ['Shop par', fmtT(par)], ['Notes', String(warns)]].forEach(function (k) { var c = el('div', 'stat'); c.appendChild(el('div', 'sv', k[1])); c.appendChild(el('div', 'sk', k[0])); grid.appendChild(c); });
     r.appendChild(grid);
