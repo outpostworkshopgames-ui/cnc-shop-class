@@ -12,6 +12,7 @@ body{background:linear-gradient(160deg,var(--bg0),var(--bg1));color:var(--txt);f
 button{font:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #simwrap{position:relative}.fexp{grid-column:1/-1;margin:2px 0 8px;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:rgba(63,208,255,.07);font-size:14px;line-height:1.45}.fexp b{color:var(--accent)}.fexpcv{display:block;width:100%;max-width:420px;height:auto;border-radius:6px;margin-bottom:6px}.fq{color:var(--accent);font-weight:400}.zinfo{grid-column:1/-1;width:100%;box-sizing:border-box;margin:8px 0;padding:10px 12px;border:2px solid var(--accent);border-radius:10px;background:rgba(63,208,255,.08);font-size:14px;line-height:1.5}.zinfo b{color:var(--accent)}.zinfo ol{margin:6px 0 4px 18px;padding:0}.zform{margin:8px 0;padding:8px 10px;border-radius:8px;background:#07111b;font:700 15px ui-monospace,monospace;color:#ffd23f}.efnote{font-size:13px;color:var(--lab);line-height:1.45;margin:6px 0}.effig{margin:6px 0;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#07111b}.effig summary{cursor:pointer;color:var(--accent);font-weight:700}.yourpart{margin:10px 0;border:1px solid var(--line);border-radius:10px;padding:10px;background:#07111b}.ypwrap{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}.ypc{flex:2 1 260px;min-height:240px;height:260px;width:100%}.ypfig{flex:1 1 160px;margin:0;display:flex;flex-direction:column;gap:4px}.ypimg{width:100%;height:220px;object-fit:cover;border-radius:8px}.ypfig figcaption{font-size:12px;color:var(--lab);text-align:center}.ypcap{margin-top:8px;font-size:14px;line-height:1.45}.sndtag{position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;border-radius:6px;background:rgba(5,8,13,.85);font:600 13px ui-sans-serif,system-ui;border:1px solid var(--line)}.sndtag.ok{color:#6ff2d8}.sndtag.warn{color:#ffd23f}.sndtag.err{color:#ff6b6b}.sndtag.spin{color:#9fb3c8}
+#speedX{font-size:12px;opacity:.85;min-width:92px;display:inline-block}#runTime{font-size:12px;opacity:.75;margin-left:8px}
 </style></head><body>
 <style>
 #home{max-width:1240px;margin:0 auto;padding:22px 16px 40px}
@@ -158,7 +159,7 @@ button{font:inherit}
         <div class="ctrl">
           <button class="btn go" id="btnStart">▶ CYCLE START</button>
           <button class="btn" id="btnReset">Reset</button>
-          <label>Speed <input type="range" id="speed" min="1" max="8" value="3"></label>
+          <label>Speed <input type="range" id="speed" min="1" max="8" value="4"> <span id="speedX">1x real speed</span></label> <span id="runTime" class="muted"></span>
           <button class="btn sm" id="btnPath">Show tool path</button>
           <button class="btn sm" id="btnSnd">Sound on</button>
         </div>
@@ -3708,8 +3709,9 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       for (var k = 1; k < m.pts.length; k++) {
         var a0 = m.pts[k - 1], b0 = m.pts[k], len = Math.hypot(b0.x - a0.x, b0.y - a0.y, (b0.z || 0) - (a0.z || 0));
         var dz = D.z + (TZ[u.tool] || 0), a = { x: a0.x + D.x, y: a0.y + D.y, z: (a0.z || 0) + dz, raw: a0.z || 0 }, b = { x: b0.x + D.x, y: b0.y + D.y, z: (b0.z || 0) + dz, raw: b0.z || 0 };
-        segs.push({ a: a, b: b, r: r, type: m.type, u: m.u, len: len, cone: !!u.cone });
-        time += m.type === 'rapid' ? len / 8000 : (m.type === 'drill' ? len * 2 / Math.max(1, m.f) : len / Math.max(1, m.f));
+        var tm = m.type === 'rapid' ? len / 8000 : (m.type === 'drill' ? len * 2 / Math.max(1, m.f) : len / Math.max(1, m.f));
+        segs.push({ a: a, b: b, r: r, type: m.type, u: m.u, len: len, cone: !!u.cone, tm: tm, f: m.f });
+        time += tm;
       }
     });
     time += toolChanges * 8 / 60;
@@ -3747,8 +3749,9 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       var u = prog.units[m.u] || {}, t = toolOf(u.tool) || {}, w = (u.type === 'groove' || u.type === 'partoff') ? num(u.toolWidth, t.width || 3) : 0;
       if (m.u !== lastU) { tc++; lastU = m.u; }
       var a = m.pts[0], b = m.pts[1], len = Math.hypot((b.x - a.x) / 2, b.z - a.z);
-      segs.push({ a: a, b: b, type: m.type, w: w, face: u.type === 'lface', len: len, u: m.u });
-      if (m.type === 'rapid') time += len / 6000; else { var avgR = Math.max(1, (Math.abs(a.x) + Math.abs(b.x)) / 4); time += len / Math.max(1e-3, m.f * m.rpm); }
+      var tm = m.type === 'rapid' ? len / 6000 : len / Math.max(1e-3, m.f * m.rpm);
+      segs.push({ a: a, b: b, type: m.type, w: w, face: u.type === 'lface', len: len, u: m.u, tm: tm });
+      time += tm;
     });
     time += tc * 6 / 60;
     function runSeg(s) {
@@ -3949,7 +3952,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     list.forEach(function (sg) {
       var k = Math.max(1, Math.ceil(sg.len / maxL)); if (k === 1) { out.push(sg); return; }
       function lerp(a, b, t) { var o = {}; for (var key in a) o[key] = (typeof a[key] === 'number' && typeof b[key] === 'number') ? a[key] + (b[key] - a[key]) * t : a[key]; return o; }
-      for (var i = 0; i < k; i++) { var c = {}; for (var key in sg) c[key] = sg[key]; c.a = lerp(sg.a, sg.b, i / k); c.b = lerp(sg.a, sg.b, (i + 1) / k); c.len = sg.len / k; out.push(c); }
+      for (var i = 0; i < k; i++) { var c = {}; for (var key in sg) c[key] = sg[key]; c.a = lerp(sg.a, sg.b, i / k); c.b = lerp(sg.a, sg.b, (i + 1) / k); c.len = sg.len / k; if (sg.tm != null) c.tm = sg.tm / k; out.push(c); }
     });
     return out;
   }
@@ -4093,23 +4096,34 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     var sim = p.mode === 'mill' ? millSim(prog) : latheSim(prog);
     ST.sim = p.mode === 'mill' ? { ms: sim } : { ls: sim };
     $('#results').hidden = true; stopAnim();
-    var segs = splitSegs(sim.segs, p.mode === 'mill' ? 2.5 : 1.2), si = 0, speed = num($('#speed').value, 3), budget, lathe = p.mode !== 'mill', worst = {};
+    var segs = splitSegs(sim.segs, p.mode === 'mill' ? 2.5 : 1.2), si = 0, speed = num($('#speed').value, 4), lathe = p.mode !== 'mill', worst = {}, credit = 0, lastT = 0, curTool = null;
     SFX.start();
-    function frame() {
-      speed = num($('#speed').value, 3); budget = [0.06, 0.15, 0.35, 0.8, 2, 6, 25, 140][Math.max(0, Math.min(7, Math.round(speed) - 1))]; var tool = null;
-      while (budget > 0 && si < segs.length) { var s = segs[si]; sim.run(s); budget -= Math.max(0.3, s.len / (p.mode === 'mill' ? 8 : 3)); tool = s; si++;
+    // each slider notch is a multiple of real machine time; notch 4 = 1x, the real feeds and rapids from the program
+    var totalSec = 0, doneSec = 0; segs.forEach(function (s) { totalSec += segCost(s); });
+    function segCost(s) { return Math.max(0.004, (s.tm != null ? s.tm * 60 : s.len / 20)); }
+    function frame(now) {
+      var dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 1 / 60; lastT = now;
+      speed = num($('#speed').value, 4); credit += SPEED_X[Math.max(0, Math.min(7, Math.round(speed) - 1))] * dt; speedLabel(); var tool = null;
+      while (si < segs.length && credit >= segCost(segs[si])) { var s = segs[si]; credit -= segCost(s); doneSec += segCost(s); sim.run(s); tool = s; curTool = s; si++;
         if (sim.crash) break; }
+      if (!sim.crash && si < segs.length) { var nx = segs[si], f = Math.max(0, Math.min(1, credit / segCost(nx))), ip = {}; for (var kk in nx.b) ip[kk] = typeof nx.b[kk] === 'number' && typeof nx.a[kk] === 'number' ? nx.a[kk] + (nx.b[kk] - nx.a[kk]) * f : nx.b[kk];
+        tool = { a: nx.a, b: ip, r: nx.r, w: nx.w, u: nx.u, type: nx.type }; if (!curTool) curTool = nx; }
+      else if (!tool) tool = curTool;
       var last = tool ? (p.mode === 'mill' ? { x: tool.b.x, y: tool.b.y, r: tool.r, rapid: tool.type === 'rapid' } : { x: tool.b.x, z: tool.b.z, w: tool.w, rapid: tool.type === 'rapid' }) : null;
       if (tool) { var su = prog.units[tool.u] || {}, cs = cutSound(su, lathe), rap = tool.type === 'rapid', cutting = !rap && (lathe || Math.min(tool.a.z, tool.b.z) < p.stock.top - 0.01);
         SFX.set({ rpm: cs.rpm, flutes: cs.flutes, cls: cs.cls, cut: cutting, rapid: rap, lathe: lathe }); sndTag(cutting ? cs.cls : 'rapid'); if (cutting && cs.cls !== 'good') worst[tool.u] = cs.cls; }
       if (sim.crash) { ST.sim.crashAt = sim.crash; SFX.crash(); drawSim(last); finish(sim, true); return; }
       ST.animSegs = segs; ST.animSi = si; ST.animTool = tool; drawSim(last);
-      $('#prog').style.width = (si / segs.length * 100) + '%';
+      $('#prog').style.width = (si / segs.length * 100) + '%'; var rt = $('#runTime'); if (rt) rt.textContent = 'Machine time ' + clockStr(doneSec + (si < segs.length ? Math.min(credit, segCost(segs[si])) : 0)) + ' / ' + clockStr(totalSec);
       if (si < segs.length) ST.anim = requestAnimationFrame(frame); else { ST.anim = null; SFX.stop(); sndTag(null); finish(sim, false);
         var wk = Object.keys(worst); if (wk.length) { var r = $('#results'); if (r) wk.forEach(function (k) { var uu = prog.units[k] || {}, w = worst[k]; r.appendChild(el('div', 'msg warn', 'Listen: ' + (LABEL[uu.type] || 'one cut') + ' ' + (w === 'rub' ? 'squealed. The chip was too thin, so the tool rubbed instead of cutting. That wears tools fast and work-hardens steel. Raise the feed or lower the RPM.' : 'growled and chattered. The chip was too thick for that tool. On a real machine that can chip or snap it. Lower the feed or raise the RPM.'))); }); } }
     }
     ST.anim = requestAnimationFrame(frame);
   }
+  var SPEED_X = [0.1, 0.25, 0.5, 1, 2, 5, 20, 200];
+  function clockStr(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function speedLabel() { var sl = $('#speed'), o = $('#speedX'); if (!sl || !o) return; var x = SPEED_X[Math.max(0, Math.min(7, Math.round(num(sl.value, 4)) - 1))]; o.textContent = x === 1 ? '1x real speed' : (x < 1 ? 'slow-mo ' + x + 'x' : x + 'x'); }
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'speed') speedLabel(); });
   function feedbackTop(m) { var r = $('#results'); r.hidden = false; r.innerHTML = ''; r.appendChild(el('div', 'msg err', m)); }
   function offsetMsg(r) {
     if (ST.proj.mode !== 'mill') return; var d = offsetDelta(), off = [];
