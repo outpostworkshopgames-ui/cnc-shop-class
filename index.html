@@ -202,7 +202,7 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
 @media (max-width:760px){.jobgrid{grid-template-columns:1fr}}
 .jobpane{background:#07111b;border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}
 .jobpane h3{margin:0;font-size:12px;letter-spacing:2px;color:var(--accent)}
-.pphoto{display:block;width:100%;max-height:300px;object-fit:contain;border-radius:6px;background:#1a1a1a;margin-bottom:6px}
+.pphoto[hidden]{display:none!important}.pphoto{display:block;width:100%;max-height:300px;object-fit:contain;border-radius:6px;background:#1a1a1a;margin-bottom:6px}
 #job3d{width:100%;height:300px;display:block;background:radial-gradient(circle at 50% 40%,#1c2a3a,#07111b)}
 #jobPrint{background-color:#1b4a8c;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:12px 12px,12px 12px,60px 60px,60px 60px;border:3px solid #d8e6ff;box-shadow:inset 0 0 0 2px #1b4a8c,inset 0 0 0 3px rgba(216,230,255,.6);border-radius:4px;padding:6px}
 #jobPrint svg{width:100%;height:auto;display:block}
@@ -1087,7 +1087,7 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
   ];
   function ptsOf(a) { return a.map(function (q) { return { x: q[0], y: q[1] }; }); }
   P.push({
-    id: 'm-holes-threads', mode: 'mill', name: 'Holes and Threads', level: 0, lesson: true, tag: 'LESSON 4 \u00b7 HOLES AND THREADS', mat: 'al',
+    id: 'm-holes-threads', twin: 'm-holes-threads-in', mode: 'mill', name: 'Holes and Threads', level: 0, lesson: true, tag: 'LESSON 4 \u00b7 HOLES AND THREADS', mat: 'al',
     blurb: 'Spot drill, peck drill, tap M6 threads with G84, ream two dowel holes to size and counterbore for a cap screw. Every hole a real part needs.',
     stock: { w: 90, h: 60, t: 20, top: 0, x0: -45, y0: -30 },
     vise: { stickout: 10, jawW: 150 },
@@ -1149,6 +1149,95 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
         text: 'T7, the M6 x 1.0 cut tap, in the four tap holes, ‹12› deep. G84 rigid tap at 500 RPM. Work out the feed yourself: RPM x pitch.',
         why: 'In G84 the spindle and Z move locked together: one turn, ‹1.0› mm down. At the bottom the spindle stops, reverses and backs out the same way. Feed = RPM x pitch = 500 x ‹1.0› = ‹500› mm/min. The drill went ‹16› to the tip, so there is room under the ‹12› of thread for the tap\u2019s lead and the chips. A tap that bottoms out snaps. If you used T8, the roll tap, the tap drill would have had to be ‹5.5›.',
         ref: { tool: 7, cycle: 'G84', depth: 12, peck: 0, dwell: 0, rpm: 500, feed: 500, points: ptsOf(HT.tap) },
+        keys: [['tool'], ['cycle'], ['depth', 0.01], ['feed', 0.5], ['points', 0.01]] }
+    ]
+  });
+
+  // ---------- inch twin of Holes and Threads: designed in inches with standard (UNC) threads ----------
+  var IN = 25.4;
+  var HTI = { tap: [[-1.375, -0.75], [1.375, -0.75], [1.375, 0.75], [-1.375, 0.75]], ream: [[-0.625, 0], [0.625, 0]], cb: [[0, 0]] };
+  ['tap', 'ream', 'cb'].forEach(function (k) { HTI[k] = HTI[k].map(function (q) { return [q[0] * IN, q[1] * IN]; }); });
+  var HI = { tdr: 0.201 * IN / 2, maj: 0.25 * IN / 2, tdepth: 0.5 * IN, ddepth: 0.625 * IN, rdr: 0.242 * IN / 2, rdepth: 0.53 * IN, thru: 0.266 * IN / 2, thruD: 0.85 * IN, cbr: 0.438 * IN / 2, cbd: 0.265 * IN, spot: 0.14 * IN, hw: 1.75 * IN, hh: 1.25 * IN, t: 0.75 * IN };
+  function htiZ(x, y) {
+    var r, i;
+    for (i = 0; i < 4; i++) { r = Math.hypot(x - HTI.tap[i][0], y - HTI.tap[i][1]); if (r < HI.tdr) return -HI.ddepth; if (r < HI.maj) return -HI.tdepth; }
+    for (i = 0; i < 2; i++) { r = Math.hypot(x - HTI.ream[i][0], y - HTI.ream[i][1]); if (r < HI.rdr) return -HI.ddepth; if (r < HI.maj) return -HI.rdepth; }
+    r = Math.hypot(x, y); if (r < HI.thru) return -HI.thruD; if (r < HI.cbr) return -HI.cbd;
+    return 0;
+  }
+  var HTI_TOOLS = [
+    { t: 1, name: '3/8 (‹9.525›) 90\u00b0 spot drill', type: 'spot drill', dia: 9.525 },
+    { t: 2, name: '#7 drill, ‹5.1054› (1/4-20 tap drill)', type: 'drill', dia: 5.1054 },
+    { t: 3, name: 'letter C drill, ‹6.1468› (ream drill)', type: 'drill', dia: 6.1468 },
+    { t: 4, name: '1/4 (‹6.35›) carbide chucking reamer', type: 'reamer', dia: 6.35 },
+    { t: 5, name: 'letter H drill, ‹6.7564› (1/4 clearance)', type: 'drill', dia: 6.7564 },
+    { t: 6, name: '7/16 (‹11.1252›) counterbore (1/4 cap screw)', type: 'counterbore', dia: 11.1252 },
+    { t: 7, name: '1/4-20 UNC cut tap, spiral flute, plug chamfer', type: 'tap', dia: 6.35, pitch: 1.27 },
+    { t: 8, name: '1/4-20 UNC roll (form) tap', type: 'tap', dia: 6.35, pitch: 1.27, roll: true }
+  ];
+  P.push({
+    id: 'm-holes-threads-in', unit: 'in', twinOf: 'm-holes-threads', mode: 'mill', name: 'Holes and Threads', level: 0, lesson: true, tag: 'LESSON 4 \u00b7 HOLES AND THREADS (INCH)', mat: 'al',
+    blurb: 'Spot drill, peck drill, tap 1/4-20 threads with G84, ream two 1/4 dowel holes and counterbore for a 1/4 cap screw. An inch job with standard threads.',
+    stock: { w: 2 * HI.hw, h: 2 * HI.hh, t: HI.t, top: 0, x0: -HI.hw, y0: -HI.hh },
+    vise: { stickout: 0.4 * IN, jawW: 6 * IN },
+    tools: HTI_TOOLS,
+    job: { part: 'MOUNTING PLATE', pn: 'OW-004-IN rev A', mat: '6061-T6 aluminum', qty: '1', stock: 'Plate already machined square and faced to ‹88.9› x ‹63.5› x ‹19.05› (3.5 x 2.5 x 3/4 in), sitting on parallels', note: 'All holes from the top. Threads must take a 1/4-20 cap screw by hand. Dowel holes must take a 1/4 dowel pin with a light push.' },
+    drawing: {
+      feats: [{ k: 'rect', x: -HI.hw, y: -HI.hh, w: 2 * HI.hw, h: 2 * HI.hh }].concat(HTI.tap.map(function (h) { return { k: 'hole', x: h[0], y: h[1], d: 6.35 }; }), HTI.ream.map(function (h) { return { k: 'hole', x: h[0], y: h[1], d: 6.35 }; }), [{ k: 'hole', x: 0, y: 0, d: 11.1252 }, { k: 'hole', x: 0, y: 0, d: 6.7564 }]),
+      dims: [{ d: 'h', a: [HTI.tap[3][0], HTI.tap[3][1]], b: [HTI.tap[2][0], HTI.tap[2][1]], off: 14, t: '69.85' }, { d: 'v', a: [HTI.tap[1][0], HTI.tap[1][1]], b: [HTI.tap[2][0], HTI.tap[2][1]], off: 14, t: '38.1' }, { d: 'h', a: [HTI.ream[0][0], 0], b: [HTI.ream[1][0], 0], off: -16, t: '31.75' }, { d: 'h', a: [-HI.hw, -HI.hh], b: [HI.hw, -HI.hh], off: -10, t: '88.9' }, { d: 'v', a: [-HI.hw, -HI.hh], b: [-HI.hw, HI.hh], off: -10, t: '63.5' }],
+      notes: ['4X 1/4-20 UNC-2B \u2193 ‹12.7› FULL THREAD, #7 DRILL \u2193 ‹15.875›', '2X 1/4 REAM +.0005/-.0000 \u2193 ‹12.7› FULL, C DRILL \u2193 ‹15.875›', 'H DRILL THRU, CBORE ‹11.1252› \u2193 ‹6.731› FOR 1/4 SHCS']
+    },
+    holes: HTI.tap.concat(HTI.ream, HTI.cb),
+    target: function (x, y) { if (Math.abs(x) <= HI.hw && Math.abs(y) <= HI.hh) return { z: htiZ(x, y), care: true }; return { z: 0, care: false }; },
+    part: function (x, y) { if (Math.abs(x) > HI.hw || Math.abs(y) > HI.hh) return null; return htiZ(x, y); },
+    edges: function (x, y) {
+      var e = Math.min(Math.abs(Math.abs(x) - HI.hw), Math.abs(Math.abs(y) - HI.hh));
+      HTI.tap.forEach(function (h) { var r = Math.hypot(x - h[0], y - h[1]); e = Math.min(e, Math.abs(r - HI.tdr), Math.abs(r - HI.maj), Math.abs(r - HI.spot)); });
+      HTI.ream.forEach(function (h) { var r = Math.hypot(x - h[0], y - h[1]); e = Math.min(e, Math.abs(r - HI.rdr), Math.abs(r - HI.maj), Math.abs(r - HI.spot)); });
+      var r0 = Math.hypot(x, y); e = Math.min(e, Math.abs(r0 - HI.thru), Math.abs(r0 - HI.spot), Math.abs(r0 - HI.cbr)); return e;
+    },
+    steps: [
+      { title: 'Holes and threads', type: 'info', hl: ['#btnJob'],
+        text: 'Most parts are mostly holes. This plate has three kinds: four 1/4-20 threaded holes, two 1/4 dowel holes that have to be dead on size, and a counterbored hole so a 1/4 cap screw sits below the top. It is an inch job: the plate is 3.5 x 2.5 x 3/4, already machined square and faced, and it sits on parallels in the vise, so Z0 is the top. Tap JOB to see the print.',
+        why: 'A drill alone is never quite on size or on location. Every precise hole is built in steps: spot, drill, then the finishing tool (tap, reamer or counterbore). That order is the whole lesson.' },
+      { title: 'Tap drill and thread math', type: 'info',
+        text: 'Inch threads are called out as size and threads per inch: 1/4-20 UNC is 1/4 across with 20 threads per inch, so the pitch is 1/20 = 0.050 per turn. The shop rule for a CUT tap is size minus pitch: 0.250 \u2212 0.050 = 0.200, and the nearest drill is a #7 at 0.201. That gives about 75% thread, which is what every tap chart lists. A ROLL (form) tap pushes metal instead of cutting it, so it needs a bigger hole: about 0.228, a #1 drill, for 1/4-20 (always check the tap maker\u2019s chart). Drill deeper than the thread: here ‹15.875› for ‹12.7› of full thread. Drill depths are to the TIP.',
+        why: 'Number and letter drills exist because fractional sizes are too far apart for tap drills. Cut taps make chips and work in anything. Roll taps make no chips and stronger threads, but only in soft ductile metal like aluminum and mild steel. Use the wrong drill with a roll tap and it snaps. T7 is a spiral-flute cut tap: in a blind hole the spiral flutes pull the chips up and out.' },
+      setupStep({ xl: -250.55, xr: -161.65, yf: -120.15, yb: -56.65, zt: -305.2 }, ' Your tools are already touched off.'),
+      { title: 'Spot drill every hole', type: 'drill',
+        text: 'Spot all seven holes first with T1, the 3/8 90\u00b0 spot drill: the four taps at (\u00b1‹34.925›, \u00b1‹19.05›), the two dowel holes at (\u00b1‹15.875›, ‹0›) and the counterbore at (‹0›, ‹0›). Go ‹3.556› deep with G81. A 90\u00b0 spot that deep leaves a ‹7.112› cone.',
+        why: 'A drill point wanders on a flat surface. The spot gives it a cone to start in, so the hole lands where the print says. Spot a little bigger than the 1/4 thread and you get the chamfer on the tapped holes for free, so the thread starts clean and has no burr.',
+        ref: { tool: 1, cycle: 'G81', depth: 3.556, peck: 0, dwell: 0, rpm: 3000, feed: 203.2, points: ptsOf(HTI.tap.concat(HTI.ream, HTI.cb)) },
+        keys: [['tool'], ['depth', 0.01], ['points', 0.01]] },
+      { title: 'Drill the tap holes', type: 'drill',
+        text: 'T2, the #7 tap drill (‹5.1054›), at the four tap holes (\u00b1‹34.925›, \u00b1‹19.05›), ‹15.875› deep to the tip. That is over 3 times the drill, so peck it: G83, ‹2.54› per peck.',
+        why: 'A blind hole packs chips in the bottom. Pecking pulls the drill out to clear them. If chips stay in the hole, the tap hits them later and snaps.',
+        ref: { tool: 2, cycle: 'G83', depth: 15.875, peck: 2.54, dwell: 0, rpm: 3000, feed: 304.8, points: ptsOf(HTI.tap) },
+        keys: [['tool'], ['cycle'], ['depth', 0.01], ['points', 0.01]] },
+      { title: 'Drill for the reamer', type: 'drill',
+        text: 'T3, the letter C drill (‹6.1468›), at the two dowel holes (\u00b1‹15.875›, ‹0›), ‹15.875› deep to the tip, G83, ‹2.54› per peck. That leaves about ‹0.1016› per side for the 1/4 reamer.',
+        why: 'A reamer only skims. Leave it about 0.004 to 0.006 per side, so drill 0.008 to 0.012 under. Too little and it rubs, too much and it chatters and cuts oversize.',
+        ref: { tool: 3, cycle: 'G83', depth: 15.875, peck: 2.54, dwell: 0, rpm: 2200, feed: 254, points: ptsOf(HTI.ream) },
+        keys: [['tool'], ['depth', 0.01], ['points', 0.01]] },
+      { title: 'Ream the dowel holes', type: 'drill',
+        text: 'T4, the 1/4 reamer, in the same two holes, ‹13.462› deep: the print wants ‹12.7› of full size, and the reamer\u2019s lead chamfer at the tip is not full size. Use G85: it feeds in AND feeds back out. 1500 RPM and ‹304.8› mm/min is 0.008 per rev.',
+        why: 'A reamed dowel hole is held to tenths: 0.2500 to 0.2505. G81 would rapid the reamer out and drag it up the finished wall. Never peck a reamer, and check the hole with a gauge pin.',
+        ref: { tool: 4, cycle: 'G85', depth: 13.462, peck: 0, dwell: 0, rpm: 1500, feed: 304.8, points: ptsOf(HTI.ream) },
+        keys: [['tool'], ['cycle'], ['depth', 0.01], ['points', 0.01]] },
+      { title: 'Drill the clearance hole', type: 'drill',
+        text: 'T5, the letter H drill (‹6.7564›), at (‹0›, ‹0›), all the way through: ‹21.59› deep to the tip so the full diameter breaks out the bottom of the 3/4 plate. G83, ‹2.54› per peck. The part sits on parallels with a gap under this hole.',
+        why: 'A clearance hole is a little bigger than the screw so it slides through. An H drill, 0.266, is the normal fit for a 1/4 screw.',
+        ref: { tool: 5, cycle: 'G83', depth: 21.59, peck: 2.54, dwell: 0, rpm: 2400, feed: 279.4, points: ptsOf(HTI.cb) },
+        keys: [['tool'], ['depth', 0.01], ['points', 0.01]] },
+      { title: 'Counterbore for the cap screw', type: 'drill',
+        text: 'T6, the 7/16 counterbore, at (‹0›, ‹0›), ‹6.731› deep. Use G82 with a ‹0.5› second dwell at the bottom. 1200 RPM, ‹127› mm/min.',
+        why: 'A 1/4 socket head cap screw head is 0.375 across and 0.250 tall, so 7/16 x 0.265 lets it sit just below the top. The dwell lets the tool spin a moment at the bottom so the floor cleans up flat.',
+        ref: { tool: 6, cycle: 'G82', depth: 6.731, peck: 0, dwell: 0.5, rpm: 1200, feed: 127, points: ptsOf(HTI.cb) },
+        keys: [['tool'], ['cycle'], ['depth', 0.01], ['dwell', 0.01], ['points', 0.01]] },
+      { title: 'Tap the threads', type: 'drill',
+        text: 'T7, the 1/4-20 cut tap, in the four tap holes, ‹12.7› deep. G84 rigid tap at 500 RPM. Work out the feed yourself: RPM divided by threads per inch.',
+        why: 'In G84 the spindle and Z move locked together: one turn, one thread (0.050) down. Feed = RPM / TPI = 500 / 20 = 25 in/min (‹635› mm/min). At the bottom the spindle stops, reverses and backs out the same way. The drill went ‹15.875› deep, so there is room under the thread for the tap\u2019s lead and the chips. A tap that bottoms out snaps.',
+        ref: { tool: 7, cycle: 'G84', depth: 12.7, peck: 0, dwell: 0, rpm: 500, feed: 635, points: ptsOf(HTI.tap) },
         keys: [['tool'], ['cycle'], ['depth', 0.01], ['feed', 0.5], ['points', 0.01]] }
     ]
   });
@@ -1422,6 +1511,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
 <script async src="audio/voice2.js"></script>
 <script async src="audio/voice3.js"></script>
 <script async src="audio/voice4.js"></script>
+<script async src="audio/voice5.js"></script>
 <script>
 /* Outpost Shop Class - game UI, simulation and grading */
 (function () {
@@ -1509,11 +1599,25 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function toolOf(t) { return ST.proj.tools.filter(function (x) { return x.t === Number(t); })[0] || null; }
 
   // ---------- home ----------
+  // levels that come in two versions: ask up front whether this is a Standard (inch) or Metric (mm) part
+  function chooseSystem(p) {
+    var tw = PROJECTS.filter(function (q) { return q.id === p.twin; })[0]; if (!tw) { openProject(p); return; }
+    var o = el('div', 'syspick'); o.setAttribute('role', 'dialog'); o.style.cssText = 'position:fixed;inset:0;background:rgba(3,8,14,.78);display:flex;align-items:center;justify-content:center;z-index:80';
+    var c = el('div', 'jobcard'); c.style.cssText = 'max-width:560px;padding:22px;text-align:center';
+    c.appendChild(el('div', 'clvl', p.tag || '')); c.appendChild(el('h2', null, p.name));
+    c.appendChild(el('p', null, 'Is this a Standard (inch) part or a Metric part? The whole job is drawn that way: the stock, the tools and the threads. You can still flip the display units later, it just converts the numbers.'));
+    var row = el('div', 'dlrow'); row.style.justifyContent = 'center';
+    var bi = el('button', 'btn primary', 'Standard (inch): 1/4-20 threads'), bm = el('button', 'btn primary', 'Metric (mm): M6 threads'), bx = el('button', 'btn', 'Cancel');
+    function go(q, inch) { o.remove(); setUnits(inch); openProject(q); }
+    bi.onclick = function () { go(tw, true); }; bm.onclick = function () { go(p, false); }; bx.onclick = function () { o.remove(); };
+    o.onclick = function (e) { if (e.target === o) o.remove(); };
+    row.appendChild(bi); row.appendChild(bm); row.appendChild(bx); c.appendChild(row); o.appendChild(c); document.body.appendChild(o);
+  }
   function renderHome() {
     $('#home').hidden = false; $('#play').hidden = true;
     document.querySelectorAll('.modebtn').forEach(function (b) { b.classList.toggle('on', b.dataset.m === ST.mode); });
     var g = $('#cards'); g.innerHTML = '';
-    PROJECTS.filter(function (p) { return p.mode === ST.mode; }).forEach(function (p) {
+    PROJECTS.filter(function (p) { return p.mode === ST.mode && p.unit !== 'in'; }).forEach(function (p) {
       var c = el('button', 'card'); c.type = 'button';
       var th = el('div', 'thumb'); th.appendChild(drawPrint(p, true)); c.appendChild(th);
       var b = el('div', 'cbody');
@@ -1521,7 +1625,8 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       b.appendChild(el('div', 'cname', p.name));
       b.appendChild(el('div', 'cblurb', TP(p.blurb)));
       var s = STARS[p.id] || 0; b.appendChild(el('div', 'cstars', '★★★'.slice(0, s) + '☆☆☆'.slice(0, 3 - s)));
-      c.appendChild(b); c.onclick = function () { openProject(p); }; g.appendChild(c);
+      if (p.twin) b.appendChild(el('div', 'cblurb', 'Choose Standard (inch) or Metric (mm) when you start.'));
+      c.appendChild(b); c.onclick = function () { if (p.twin) chooseSystem(p); else openProject(p); }; g.appendChild(c);
     });
     var pk = $('#packs'); pk.innerHTML = '';
     PACKS.forEach(function (k) {
@@ -1829,7 +1934,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     setTimeout(saveProgress, 0); setTimeout(function () { if (ST.tab === 'tabProg') renderConv(); }, 0); setTimeout(function () { if (ST.showPath && !ST.anim) drawSim(); }, 0);
     var p = ST.proj, s = p.steps[ST.step], u = ST.units[ST.step];
     var dots = $('#dots'); dots.innerHTML = '';
-    p.steps.forEach(function (st, i) { var d = el('button', 'dot' + (i === ST.step ? ' cur' : '') + (ST.checked[i] ? ' ok' : ''), String(i + 1)); d.title = st.title; d.onclick = function () { var fu = ST.checked.indexOf(false); if (fu >= 0 && i > fu) { ST.step = fu; renderStep(); feedback([['warn', 'Locked. Finish step ' + (fu + 1) + ' (' + p.steps[fu].title + ') first. Tap Check step to see what is still wrong.']]); return; } ST.step = i; renderStep(); }; dots.appendChild(d); });
+    p.steps.forEach(function (st, i) { var d = el('button', 'dot' + (i === ST.step ? ' cur' : '') + (ST.checked[i] ? ' ok' : ''), String(i + 1)); d.title = st.title; d.onclick = function () { var fu = ST.checked.indexOf(false); ST.step = i; renderStep(); if (fu >= 0 && i > fu) feedback([['tip', 'Just looking ahead. Step ' + (fu + 1) + ' (' + p.steps[fu].title + ') still needs to be finished, and the job will not run until every step checks out.']]); }; dots.appendChild(d); });
     $('#stitle').textContent = 'Step ' + (ST.step + 1) + ' of ' + p.steps.length + ': ' + s.title;
     $('#sunit').textContent = LABEL[s.type] + ' UNIT';
     var txt = s.text;
@@ -2398,6 +2503,13 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     function Q(x, y, z) { var q = P(x, y, z); return [ox + q[0] * sc, oy + q[1] * sc]; }
     function quad(a, b, cc, dd, col) { g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 0.6; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(cc[0], cc[1]); g.lineTo(dd[0], dd[1]); g.closePath(); g.fill(); g.stroke(); }
     function shade(base, z) { var k = 1 + Math.max(-0.25, z / 60); return 'rgb(' + base.map(function (v) { return Math.round(Math.min(255, v * k)); }).join(',') + ')'; }
+    // inside a pocket or hole it gets darker the deeper you look, so holes read as holes instead of pins
+    function dkf(z) { return z >= -0.01 ? 1 : Math.max(0.28, Math.exp(z / 7)); }
+    function dk(base, z) { var k = dkf(z); return 'rgb(' + base.map(function (v) { return Math.round(v * k); }).join(',') + ')'; }
+    function wall(a, b, cc, dd, base, zt, zbot, inner) {
+      if (!inner) { quad(a, b, cc, dd, shade(base, zt)); return; }
+      var gr = g.createLinearGradient(0, Math.min(a[1], b[1]), 0, Math.max(cc[1], dd[1])); gr.addColorStop(0, dk(base, Math.min(zt, -0.5))); gr.addColorStop(1, dk(base, zbot));
+      g.fillStyle = gr; g.strokeStyle = gr; g.lineWidth = 0.6; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(cc[0], cc[1]); g.lineTo(dd[0], dd[1]); g.closePath(); g.fill(); g.stroke(); }
     // far to near: viewer is at +x? we look from front-left-top: depth order by (x + y) descending
     var order = []; for (var j2 = 0; j2 < ny; j2++) for (var i2 = 0; i2 < nx; i2++) order.push([i2, j2]);
     order.sort(function (a, b) { return (b[0] + b[1]) - (a[0] + a[1]); });
@@ -2405,10 +2517,33 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       var x0 = sb.x0 + i * cell, y0 = sb.y0 + j * cell, x1 = x0 + cell, y1 = y0 + cell;
       var zl = hz(i - 1, j), zf = hz(i, j - 1);
       var bl = zl == null ? zb : zl, bf = zf == null ? zb : zf;
-      if (bl < z) quad(Q(x0, y0, z), Q(x0, y1, z), Q(x0, y1, bl), Q(x0, y0, bl), shade([150, 160, 172], z));
-      if (bf < z) quad(Q(x0, y0, z), Q(x1, y0, z), Q(x1, y0, bf), Q(x0, y0, bf), shade([120, 130, 142], z));
-      quad(Q(x0, y0, z), Q(x1, y0, z), Q(x1, y1, z), Q(x0, y1, z), z < -0.01 ? shade([190, 200, 212], z) : 'rgb(214,222,230)');
+      if (bl < z) wall(Q(x0, y0, z), Q(x0, y1, z), Q(x0, y1, bl), Q(x0, y0, bl), [150, 160, 172], z, bl, zl != null);
+      if (bf < z) wall(Q(x0, y0, z), Q(x1, y0, z), Q(x1, y0, bf), Q(x0, y0, bf), [120, 130, 142], z, bf, zf != null);
+      quad(Q(x0, y0, z), Q(x1, y0, z), Q(x1, y1, z), Q(x0, y1, z), z < -0.01 ? dk([190, 200, 212], z) : 'rgb(214,222,230)');
     });
+    // tapped holes: draw the thread helix on the far wall, clipped to the hole opening, plus the chamfer ring
+    threadsOf(p, sim).forEach(function (th) {
+      var R = th.d / 2, top = th.top, pts = []; for (var a = 0; a <= 64; a++) { var t = a / 64 * Math.PI * 2; pts.push(Q(th.x + R * Math.cos(t), th.y + R * Math.sin(t), top)); }
+      g.save(); g.beginPath(); pts.forEach(function (q, k) { if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); g.clip();
+      var turns = Math.max(1, Math.floor(th.depth / th.pitch));
+      for (var k = 0; k < turns; k++) {
+        g.beginPath(); var first = true;
+        for (var a2 = -0.25; a2 <= 0.75; a2 += 1 / 48) { var t2 = a2 * Math.PI * 2, zz = top - (k + a2) * th.pitch - 0.4; if (zz < top - th.depth) break;
+          var q2 = Q(th.x + R * Math.cos(t2), th.y + R * Math.sin(t2), zz); if (first) { g.moveTo(q2[0], q2[1]); first = false; } else g.lineTo(q2[0], q2[1]); }
+        var lum = dkf(top - k * th.pitch); g.strokeStyle = 'rgba(' + Math.round(235 * lum) + ',' + Math.round(242 * lum) + ',' + Math.round(250 * lum) + ',0.95)'; g.lineWidth = 1.5; g.stroke();
+        g.save(); g.translate(0, 1.2); g.strokeStyle = 'rgba(10,14,20,' + (0.75 * lum + 0.25) + ')'; g.lineWidth = 1.3; g.stroke(); g.restore();
+      }
+      g.restore();
+      var cr = R + 0.5, ring = []; for (var a3 = 0; a3 <= 64; a3++) { var t3 = a3 / 64 * Math.PI * 2; ring.push(Q(th.x + cr * Math.cos(t3), th.y + cr * Math.sin(t3), top)); }
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.beginPath(); ring.forEach(function (q, k) { if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.stroke();
+    });
+  }
+  function threadsOf(p, sim) {
+    var out = [], tools = p.tools || [];
+    (p.steps || []).forEach(function (s, i) { var r = s.ref; if (!r || !r.points || r.tool == null) return; var tl = tools.filter(function (x) { return x.t === Number(r.tool); })[0]; if (!tl || tl.type !== 'tap') return;
+      if (sim && sim.ms && ST.units && ST.units[i] && ST.proj === p) { var u = ST.units[i]; if (!u.points || Number(u.tool) !== tl.t) return; }
+      var top = 0; r.points.forEach(function (q) { out.push({ x: Number(q.x), y: Number(q.y), d: tl.dia || 6, pitch: tl.pitch || 1, depth: Math.abs(Number(r.depth) || 10), top: top }); }); });
+    return out;
   }
   function render3DLathe(g, w, h, p, ls) {
     var L = p.stock.stick, prof = p.profile, R = p.stock.dia / 2, sc = Math.min((w - 40) / (L * 1.1), (h - 40) / (R * 2.6)), cx = w / 2 + L * sc / 2, cy = h / 2;
@@ -3262,7 +3397,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       if (e.key === '1' || e.key === '2' || e.key === '3') { var u = ST.units[ST.step]; if (u) { u.inc = +e.key - 1; var bs = document.querySelectorAll('.efp .efrow button.sm'); [].forEach.call(bs, function (x, k) { if (k >= 4) x.classList.toggle('on', k - 4 === u.inc); }); } }
     });
     $('#tabPrint').onclick = function () { showPrintTab(false); }; $('#tab3d').onclick = function () { showPrintTab(true); };
-    $('#btnJob').onclick = openJob; $('#jobClose').onclick = function () { $('#job').hidden = true; };
+    $('#btnJob').onclick = openJob; $('#jobClose').onclick = function () { $('#job').hidden = true; }; $('#job').addEventListener('click', function (e) { if (e.target === this) this.hidden = true; }); document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var j = $('#job'); if (j && !j.hidden) j.hidden = true; } });
     $('#jobStep').onclick = function () { var st = window.OSC_STEP && window.OSC_STEP[ST.proj.id]; if (st) saveFile(fileBase(ST.proj) + '.step', st); };
     document.querySelectorAll('.helpbtn').forEach(function (b) { b.onclick = openHelp; });
     $('#helpClose').onclick = function () { $('#help').hidden = true; };
