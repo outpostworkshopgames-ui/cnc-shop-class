@@ -1560,7 +1560,7 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
   });
   P.push({
     id: 'l-step', mode: 'lathe', name: 'Step Shaft', level: 2,
-    blurb: 'Two diameters and a chamfer. Learn to turn steps from big to small.',
+    blurb: 'Two diameters and a chamfer in one profile, the way you would program it on a Mazak.',
     stock: { dia: 25, stick: 55, top: 0.5 },
     tools: [LATHE_TOOLS.turn, LATHE_TOOLS.groove3],
     profile: [[0, 5], [-1, 6], [-15, 6], [-15, 10], [-40, 10], [-40, 12.5], [-55, 12.5]],
@@ -1570,12 +1570,12 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     steps: [
       { title: 'Face the end', type: 'lface', text: 'Face from Z start ‹0.5› to Z0, start diameter ‹25›, T1 turning tool.', why: 'Face first, every time.',
         ref: { tool: 1, zStart: 0.5, zEnd: 0, doc: 0.5, startDia: 25, rpm: 1500, feed: 0.15 }, keys: [['zStart', 0.01], ['zEnd', 0.01]] },
-      { title: 'Turn Ø20', type: 'turn', text: 'Turn the big step first: from Ø‹25› down to Ø‹20›, ‹40› long from Z0.', why: 'Always turn the biggest diameter first and work down. If you turned the small end first, you would have nothing to turn the big step from.',
-        ref: { tool: 1, startDia: 25, dia: 20, length: 40, zStart: 0, doc: 1.2, finish: 0.2, rpm: 1800, feed: 0.25, finishFeed: 0.1 }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01], ['zStart', 0.01]] },
-      { title: 'Turn Ø12', type: 'turn', text: 'Now the small end: from Ø‹20› down to Ø‹12›, ‹15› long from Z0. The start diameter is now ‹20›, because that is what the last step left.', why: 'The start diameter is whatever the bar is right now in that spot, not the original stock.',
-        ref: { tool: 1, startDia: 20, dia: 12, length: 15, zStart: 0, doc: 1.5, finish: 0.2, rpm: 2000, feed: 0.25, finishFeed: 0.1 }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01], ['zStart', 0.01]] },
-      { title: 'Chamfer the end', type: 'chamfer', text: 'Break the sharp edge: ‹1› mm by 45 degree chamfer on the Ø‹12› diameter at Z0.', why: 'Chamfers take off the sharp edge so the part does not cut you, and help it slide into a mating hole.',
-        ref: { tool: 1, dia: 12, size: 1, z: 0, rpm: 2000, feed: 0.1 }, keys: [['dia', 0.01], ['size', 0.01], ['z', 0.01]] }
+      { title: 'Profile the shaft', type: 'lprofile',
+        text: 'On a Mazak you do not program each diameter as its own unit. One BAR OUT shape covers both steps and the chamfer, and the control works out the passes. Here that is a profile unit. Start at Z0, Ø‹10›, because the ‹1› mm chamfer starts that far in from the Ø‹12›. Each row is where a line ends: Z−‹1› Ø‹12› is the chamfer, Z−‹15› Ø‹12› is the small diameter, Z−‹15› Ø‹20› is the shoulder, and Z−‹40› Ø‹20› is the big diameter.',
+        why: 'One shape gives one roughing cycle that clears both steps on its own, then one finish pass that follows the whole outline, chamfer and shoulder included. Fewer units, less air cutting, and one clean connected finish.',
+        ref: { tool: 1, stockDia: 25, startZ: 0, startDia: 10, doc: 1.5, finish: 0.2, rpm: 1800, feed: 0.25, finishFeed: 0.1,
+          segs: [{ type: 'line', z: -1, d: 12 }, { type: 'line', z: -15, d: 12 }, { type: 'line', z: -15, d: 20 }, { type: 'line', z: -40, d: 20 }] },
+        keys: [['startZ', 0.01], ['startDia', 0.01], ['segs', 0.01]] }
     ]
   });
   P.push({
@@ -1605,7 +1605,7 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     var pts = null; function PP() { return pts || (pts = LATHE.profilePts(ref)); }
     P.push({
       id: 'l-pawn', mode: 'lathe', name: 'Chess Pawn', level: 4,
-      blurb: 'Your own pawn: a ball head, a collar and a curved body. Your first profile turn.',
+      blurb: 'Your own pawn: a ball head, a collar and a curved body. A profile with arcs.',
       stock: { dia: 25, stick: 45, top: 0.5 },
       tools: [LATHE_TOOLS.turn, LATHE_TOOLS.groove3],
       get profile() { return PP().map(function (q) { return [q.z, q.x / 2]; }).concat([[-37, 12.5], [-45, 12.5]]); },
@@ -2347,6 +2347,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
 <script async src="audio/voice6.js"></script>
 <script async src="audio/voice7.js"></script>
 <script async src="audio/voice8.js"></script>
+<script async src="audio/voice9.js"></script>
 <script>
 /* Outpost Shop Class - game UI, simulation and grading */
 (function () {
