@@ -2407,6 +2407,8 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       var a = el('a', 'btn', l[0]); a.href = l[1]; a.target = '_blank'; a.rel = 'noopener'; a.style.textDecoration = 'none'; d.appendChild(a);
     });
     bar.parentNode.insertBefore(d, bar.nextSibling);
+    var nt = el('div', 'disclaim', 'Mazatrol-style practice. Not affiliated with or endorsed by Yamazaki Mazak. Mazak and Mazatrol are trademarks of their owners.'); nt.style.cssText = 'margin:2px 0 6px;font-size:12px;color:#7f93a8';
+    d.parentNode.insertBefore(nt, d.nextSibling);
   }
   var CODE_URL_DONE = false;
   function renderHome() {
@@ -4250,6 +4252,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function openHelp() {
     var o = $('#help'), b = $('#helpBody'); b.innerHTML = '';
     HELP.forEach(function (h, i) { var d = el('details'); if (i === 0) d.open = true; d.appendChild(el('summary', null, h[0])); d.appendChild(el('p', null, TP(h[1]))); b.appendChild(d); });
+    var nd = el('p', null, 'Mazatrol-style practice. Not affiliated with or endorsed by Yamazaki Mazak. Mazak and Mazatrol are trademarks of their owners.'); nd.style.cssText = 'font-size:12px;opacity:.75;margin-top:14px'; b.appendChild(nd);
     o.hidden = false; $('#helpClose').focus();
   }
 
