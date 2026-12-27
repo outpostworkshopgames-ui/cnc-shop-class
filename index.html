@@ -1811,7 +1811,7 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
 
   // ================= LESSON 5: CUT SOFT JAWS =================
   function softJaws(sys) {
-    var mm = sys === 'mm', d = SJ[sys], k = d.k, u = function (v) { return L(v, k); }, fz = function (v) { return mm ? v : v * IN; };
+    var mm = sys === 'mm', d = SJ[sys], k = d.k, u = function (v) { return L(v, k); }, sg = function (v) { return v < 0 ? '\u2212' + L(-v, k) : L(v, k); }, fz = function (v) { return mm ? v : v * IN; };
     var HX = d.len / 2, HY = d.jt + d.gap / 2, G = d.gap / 2, PX = d.px / 2, PY = d.py / 2, DR = d.dr / 2;
     var C = [[-PX, -PY], [PX, -PY], [PX, PY], [-PX, PY]];
     var tools = [
@@ -1857,7 +1857,7 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
           text: 'Bolt both blanks on the vise. Before you cut anything, clamp a ' + u(d.gap) + ' spacer between them, down low near the bottom, and tighten the vise like you would on a part. Cut the step with the vise tight on that spacer, and do not open the vise until the step is done.',
           why: 'A vise flexes and the moving jaw lifts a little when you tighten it. Cut the jaws while they are loaded and the step comes out the size it will be when you clamp a part. Keep the spacer below the step depth (here it sits more than ' + u(d.drd) + ' down) so no tool ever touches it.' },
         { title: 'Set the work offset', type: 'setup',
-          text: 'You ran the edge finder on the jaws. Machine readings: left end X' + u(d.rd.xl) + ', right end X' + u(d.rd.xr) + ', outside of the front jaw Y' + u(d.rd.yf) + ', outside of the back jaw Y' + u(d.rd.yb) + '. Top of the jaws Z' + u(d.rd.zt) + ', and you will skim ' + u(d.top) + ' off them. Work zero goes in the CENTER between the jaws, on the skimmed top. Enter G54 X, Y and Z. Write these numbers down: op 2 uses them.',
+          text: 'You ran the edge finder on the jaws. Machine readings: left end X' + sg(d.rd.xl) + ', right end X' + sg(d.rd.xr) + ', outside of the front jaw Y' + sg(d.rd.yf) + ', outside of the back jaw Y' + sg(d.rd.yb) + '. Top of the jaws Z' + sg(d.rd.zt) + ', and you will skim ' + u(d.top) + ' off them. Work zero goes in the CENTER between the jaws, on the skimmed top. Enter G54 X, Y and Z. Write these numbers down: op 2 uses them.',
           why: 'The center is halfway between the two readings. Both jaws are the same thickness, so the middle of the outside faces is the middle of the gap, right where the part will sit. Z0 is ' + u(d.top) + ' below the raw top because the skim takes that off.',
           ref: { g54x: g.x, g54y: g.y, g54z: g.z }, keys: [['g54x', 0.02], ['g54y', 0.02], ['g54z', 0.02]] },
         { title: 'Skim the jaw tops', type: 'face',
@@ -1884,7 +1884,7 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
 
   // ================= LESSON 6: OP 2, FLIP THE PART =================
   function op2(sys) {
-    var mm = sys === 'mm', d = SJ[sys], k = d.k, u = function (v) { return L(v, k); }, fz = function (v) { return mm ? v : v * IN; };
+    var mm = sys === 'mm', d = SJ[sys], k = d.k, u = function (v) { return L(v, k); }, sg = function (v) { return v < 0 ? '\u2212' + L(-v, k) : L(v, k); }, fz = function (v) { return mm ? v : v * IN; };
     var H = d.part / 2, RAW = mm ? 51.5 : 2.0625, so = d.thk - d.pd, dep = d.rim + (mm ? 0.2 : 0.01), g = g54(sys);
     var tools = mm ? [{ t: 2, name: '‹6› mm 2-flute carbide end mill', type: 'end mill', dia: 6 }, { t: 5, name: '‹10› mm 90\u00b0 carbide chamfer mill', type: 'chamfer mill', dia: 10 }]
                    : [{ t: 2, name: '1/4 (‹6.35›) 2-flute carbide end mill', type: 'end mill', dia: 0.25 * IN }, { t: 5, name: '3/8 (‹9.525›) 90\u00b0 carbide chamfer mill', type: 'chamfer mill', dia: 0.375 * IN }];
@@ -1910,8 +1910,8 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
           text: 'Most parts take two ops: you can\u2019t cut the side that is sitting on the vise. Op 1 (Day One) cut the top, the pocket, the holes and the top ' + u(d.thk - d.rim) + ' of the sides. The bottom ' + u(d.rim) + ' of the sides is still the raw ' + u(2 * RAW) + ' saw cut. Now the plate is flipped, pocket side down, in the soft jaws from Lesson 5. It sits ' + u(d.pd) + ' down in the step, so ' + u(so) + ' sticks up.',
           why: 'Why no facing? Day One faced ' + (mm ? '‹1.05›' : '‹0.05›') + ' off the top of the bar to make the ' + u(d.thk) + ' thickness, so the bottom is the bar\u2019s flat mill finish and the thickness is already right. When a print calls for both faces finished, you buy thicker stock and split the extra between op 1 and op 2.' },
         { title: 'Zero comes from the jaws', type: 'setup',
-          text: 'Don\u2019t edge-find this part. The edges you can reach are the raw saw-cut ones, and they are not centered on the finished part. The step you cut in the jaws IS the part\u2019s location. When you cut the jaws, G54 was X' + u(g.x / k) + ' Y' + u(g.y / k) + ' Z' + u(g.z / k) + ' (top of the jaws), and the step was centered on X0 Y0. The plate is ' + u(d.thk) + ' thick and sits ' + u(d.pd) + ' down in the step. Enter G54 for op 2, with Z0 on the top of the part as it sits.',
-          why: 'X and Y stay the same: the step is centered on them. Z moves up by how far the part sticks out of the jaws: ' + u(d.thk) + ' \u2212 ' + u(d.pd) + ' = ' + u(so) + ', so G54 Z = ' + u(g.z / k) + ' + ' + u(so) + '. If you had flipped it on parallels in hard jaws instead, you would have to pick up the finished sides below the raw edge with an indicator or probe to find center, because the raw edges lie.',
+          text: 'Don\u2019t edge-find this part. The edges you can reach are the raw saw-cut ones, and they are not centered on the finished part. The step you cut in the jaws IS the part\u2019s location. When you cut the jaws, G54 was X' + sg(g.x / k) + ' Y' + sg(g.y / k) + ' Z' + sg(g.z / k) + ' (top of the jaws), and the step was centered on X0 Y0. The plate is ' + u(d.thk) + ' thick and sits ' + u(d.pd) + ' down in the step. Enter G54 for op 2, with Z0 on the top of the part as it sits.',
+          why: 'X and Y stay the same: the step is centered on them. Z moves up by how far the part sticks out of the jaws: ' + u(d.thk) + ' \u2212 ' + u(d.pd) + ' = ' + u(so) + ', so G54 Z = ' + sg(g.z / k) + ' + ' + u(so) + '. If you had flipped it on parallels in hard jaws instead, you would have to pick up the finished sides below the raw edge with an indicator or probe to find center, because the raw edges lie.',
           ref: { g54x: g.x, g54y: g.y, g54z: g.z + so * k }, keys: [['g54x', 0.02], ['g54y', 0.02], ['g54z', 0.02]] },
         { title: 'Cut away the raw edge', type: 'profile',
           text: 'Profile the sides to ' + u(d.part) + ' square: RECT, OUTSIDE, corner X0 −' + u(H) + ', Y0 −' + u(H) + ', width ' + u(d.part) + ', height ' + u(d.part) + ', radius ' + u(0) + ', ' + u(dep) + ' deep in two passes of ' + u(dep / 2) + '. T2 end mill.',
@@ -2346,6 +2346,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
 <script async src="audio/voice5.js"></script>
 <script async src="audio/voice6.js"></script>
 <script async src="audio/voice7.js"></script>
+<script async src="audio/voice8.js"></script>
 <script>
 /* Outpost Shop Class - game UI, simulation and grading */
 (function () {
