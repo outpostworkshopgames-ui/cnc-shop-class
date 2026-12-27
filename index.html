@@ -1789,6 +1789,157 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
 
 </script>
 <script>
+/* Outpost Shop Class - Lesson 5 (Cut Soft Jaws) and Lesson 6 (Op 2: Flip the Part). Coordinates in mm internally.
+   Both finish the Day One plate: cut stepped soft jaws that hold it upside down, then flip it and clean up the bottom edges. */
+(function (root) {
+  'use strict';
+  var P = root.PROJECTS, IN = 25.4;
+  function L(v, k) { var x = Math.round(v * k * 10000) / 10000; return '‹' + x + '›'; }
+  function R(v) { return String(+(+v).toFixed(3)); }
+  function rectE(x, y, hx, hy, cx, cy) { return Math.min(Math.abs(Math.abs(x - (cx || 0)) - hx), Math.abs(Math.abs(y - (cy || 0)) - hy)); }
+
+  // ---------- shared numbers, in each system's own units (k converts to mm) ----------
+  var SJ = {
+    mm: { k: 1, len: 150, jt: 25, gap: 96, t: 38, top: 0.2, px: 100.04, py: 100, pr: 6, pd: 8, pdp: 4, em: 10, dr: 8, drd: 11, peck: 3, fm: 50, fso: 32,
+      rd: { xl: -275, xr: -125, yf: -149, yb: -3, zt: -280 }, f: { fm: [4000, 900], em: [7000, 700], dr: [2400, 200] },
+      part: 100, thk: 18, rim: 8, cham: 0.5 },
+    in: { k: IN, len: 6, jt: 1, gap: 3.875, t: 1.5, top: 0.008, px: 4.002, py: 4, pr: 0.25, pd: 0.3, pdp: 0.15, em: 0.375, dr: 0.3125, drd: 0.42, peck: 0.1, fm: 2, fso: 1.25,
+      rd: { xl: -10.75, xr: -4.75, yf: -5.875, yb: 0, zt: -11 }, f: { fm: [4000, 36], em: [7000, 28], dr: [2400, 8] },
+      part: 4, thk: 0.7, rim: 0.3, cham: 0.02 }
+  };
+  function g54(s) { var d = SJ[s], k = d.k; return { x: (d.rd.xl + d.rd.xr) / 2 * k, y: (d.rd.yf + d.rd.yb) / 2 * k, z: (d.rd.zt - d.top) * k }; }
+
+  // ================= LESSON 5: CUT SOFT JAWS =================
+  function softJaws(sys) {
+    var mm = sys === 'mm', d = SJ[sys], k = d.k, u = function (v) { return L(v, k); }, fz = function (v) { return mm ? v : v * IN; };
+    var HX = d.len / 2, HY = d.jt + d.gap / 2, G = d.gap / 2, PX = d.px / 2, PY = d.py / 2, DR = d.dr / 2;
+    var C = [[-PX, -PY], [PX, -PY], [PX, PY], [-PX, PY]];
+    var tools = [
+      { t: 1, name: mm ? '‹50› mm face mill' : '2 in (‹50.8›) face mill', type: 'face mill', dia: d.fm * k },
+      { t: 2, name: mm ? '‹10› mm end mill' : '3/8 (‹9.525›) end mill', type: 'end mill', dia: d.em * k },
+      { t: 3, name: mm ? '‹8.0› mm drill' : '5/16 (‹7.9375›) drill', type: 'drill', dia: d.dr * k }
+    ];
+    var part = function (x, y) {
+      if (Math.abs(x) > HX * k || Math.abs(y) > HY * k) return null;
+      if (Math.abs(y) < G * k) return null;                       // the gap between the jaws (the spacer sits down low)
+      for (var i = 0; i < 4; i++) if (Math.hypot(x - C[i][0] * k, y - C[i][1] * k) < DR * k) return -d.drd * k;
+      if (Math.abs(x) <= PX * k && Math.abs(y) <= PY * k) return -d.pd * k;
+      return 0;
+    };
+    var g = g54(sys);
+    return {
+      id: 'm-softjaws' + (mm ? '' : '-in'), mode: 'mill', name: 'Cut Soft Jaws', level: 0, lesson: true, extra: true, tag: 'LESSON 5 \u00b7 SOFT JAWS' + (mm ? '' : ' (INCH)'), mat: 'al',
+      choice: mm ? 'for the ‹100› mm plate' : 'for the 4 in plate',
+      blurb: 'Get ready for op 2. Skim a pair of aluminum soft jaws, then cut a step in them shaped like the Day One plate, so it drops in upside down and lands in the same spot every time.',
+      stock: { w: d.len * k, h: 2 * HY * k, t: d.t * k, top: d.top * k, x0: -HX * k, y0: -HY * k }, tools: tools,
+      job: { part: 'SOFT JAWS FOR OP 2', pn: 'OW-005' + (mm ? '' : '-IN') + ' rev A', mat: '6061-T6 aluminum', qty: '1 pair',
+        stock: 'Two ' + u(d.len) + ' x ' + u(d.jt) + ' x ' + u(d.t) + ' soft jaw blanks bolted on the vise, clamped on a ' + u(d.gap) + ' spacer down low',
+        note: 'The step must hold the Day One plate (' + u(d.part) + ' square) by its finished sides, finished face down. Do not move the jaws after cutting them.' },
+      drawing: {
+        feats: [{ k: 'rect', x: -HX * k, y: G * k, w: d.len * k, h: d.jt * k }, { k: 'rect', x: -HX * k, y: -HY * k, w: d.len * k, h: d.jt * k }, { k: 'rect', x: -PX * k, y: -PY * k, w: d.px * k, h: d.py * k }]
+          .concat(C.map(function (c) { return { k: 'hole', x: c[0] * k, y: c[1] * k, d: d.dr * k }; })),
+        dims: [{ d: 'h', a: [-PX * k, PY * k], b: [PX * k, PY * k], off: 8, t: R(d.px * k) }, { d: 'v', a: [PX * k, -PY * k], b: [PX * k, PY * k], off: 8, t: R(d.py * k) },
+          { d: 'h', a: [-HX * k, -HY * k], b: [HX * k, -HY * k], off: -8, t: R(d.len * k) }],
+        notes: ['STEP ' + u(d.px) + ' (X) x ' + u(d.py) + ' (Y) x ' + u(d.pd) + ' DEEP, CENTERED, R' + u(d.pr) + ' CORNERS', '4X Ø' + u(d.dr) + ' CORNER RELIEF x ' + u(d.drd) + ' DEEP AT THE STEP CORNERS', 'CUT WITH JAWS CLAMPED ON A ' + u(d.gap) + ' SPACER', 'X0 Y0 = CENTER BETWEEN JAWS, Z0 = SKIMMED TOP'] },
+      part: part,
+      target: function (x, y) { if (Math.abs(x) > HX * k || Math.abs(y) > HY * k || Math.abs(y) < G * k) return { z: 0, care: false }; return { z: part(x, y), care: true }; },
+      edges: function (x, y) {
+        var e = Math.min(rectE(x, y, HX * k, HY * k), Math.abs(Math.abs(y) - G * k));
+        if (Math.abs(x) <= PX * k + 1) e = Math.min(e, Math.abs(Math.abs(y) - PY * k)); if (Math.abs(y) <= PY * k + 1) e = Math.min(e, Math.abs(Math.abs(x) - PX * k));
+        C.forEach(function (c) { e = Math.min(e, Math.abs(Math.hypot(x - c[0] * k, y - c[1] * k) - DR * k)); }); return e;
+      },
+      holes: C.map(function (c) { return [c[0] * k, c[1] * k]; }),
+      steps: [
+        { title: 'Why soft jaws', type: 'info', hl: ['#btnJob'],
+          text: 'Day One left the bottom ' + u(d.rim) + ' of the plate\u2019s sides raw, and the bottom face is still the bar\u2019s mill finish. To finish it you flip it over. But now the finished pocket side is down, and hard jaws would mark the finished sides. Soft jaws fix that: aluminum jaws you machine with a step shaped like the part. The part drops in, sits on the step by its finished face, and gets gripped by its finished sides. Tap JOB to see the print.',
+          why: 'A step cut in the jaws locates the part in X, Y and Z at the same time. Every part you load lands in the same spot, so you only find zero once for the whole run.' },
+        { title: 'Clamp the spacer first', type: 'info',
+          text: 'Bolt both blanks on the vise. Before you cut anything, clamp a ' + u(d.gap) + ' spacer between them, down low near the bottom, and tighten the vise like you would on a part. Cut the step with the vise tight on that spacer, and do not open the vise until the step is done.',
+          why: 'A vise flexes and the moving jaw lifts a little when you tighten it. Cut the jaws while they are loaded and the step comes out the size it will be when you clamp a part. Keep the spacer below the step depth (here it sits more than ' + u(d.drd) + ' down) so no tool ever touches it.' },
+        { title: 'Set the work offset', type: 'setup',
+          text: 'You ran the edge finder on the jaws. Machine readings: left end X' + u(d.rd.xl) + ', right end X' + u(d.rd.xr) + ', outside of the front jaw Y' + u(d.rd.yf) + ', outside of the back jaw Y' + u(d.rd.yb) + '. Top of the jaws Z' + u(d.rd.zt) + ', and you will skim ' + u(d.top) + ' off them. Work zero goes in the CENTER between the jaws, on the skimmed top. Enter G54 X, Y and Z. Write these numbers down: op 2 uses them.',
+          why: 'The center is halfway between the two readings. Both jaws are the same thickness, so the middle of the outside faces is the middle of the gap, right where the part will sit. Z0 is ' + u(d.top) + ' below the raw top because the skim takes that off.',
+          ref: { g54x: g.x, g54y: g.y, g54z: g.z }, keys: [['g54x', 0.02], ['g54y', 0.02], ['g54z', 0.02]] },
+        { title: 'Skim the jaw tops', type: 'face',
+          text: 'Face the tops of both jaws so they are flat and the same height: X0 −' + u(HX) + ', Y0 −' + u(HY) + ', ' + u(d.len) + ' by ' + u(2 * HY) + ', Z top ' + u(d.top) + ', depth ' + u(d.top) + ', one pass. T1 face mill.',
+          why: 'Two jaw blanks are never exactly the same height. Skim them together and the part sits level, and the step depth measures from one surface.',
+          ref: { tool: 1, x0: -HX * k, y0: -HY * k, xlen: d.len * k, ylen: 2 * HY * k, zTop: d.top * k, depth: d.top * k, depthPerPass: d.top * k, stepover: d.fso * k, rpm: d.f.fm[0], feed: fz(d.f.fm[1]) },
+          keys: [['x0', 0.01], ['y0', 0.01], ['xlen', 0.01], ['ylen', 0.01], ['zTop', 0.01], ['depth', 0.01]], cover: true },
+        { title: 'Cut the step', type: 'profile',
+          text: 'The step is a rectangle centered on zero: ' + u(d.px) + ' in X by ' + u(d.py) + ' in Y, ' + u(d.pd) + ' deep. Program it as a line unit riding INSIDE the line: RECT, INSIDE, corner X0 −' + u(PX) + ', Y0 −' + u(PY) + ', width ' + u(d.px) + ', height ' + u(d.py) + ', radius ' + u(d.pr) + ', depth ' + u(d.pd) + ' in passes of ' + u(d.pdp) + '. T2 end mill.',
+          why: 'Y is the grip direction, so it is cut right at the part size: ' + u(d.py) + '. The jaws are loaded on a spacer smaller than that, so when you clamp the part they close on it tight. X gets only ' + u(d.px - d.py) + ' of room, a slip fit, so the part drops in but can\u2019t shift. Op 2 cuts the sides assuming the part is centered, so any slop here shows up as a step where the two ops meet. You only need to cut a ring: the middle is the open gap between the jaws, so a full pocket would just cut air. The end mill leaves an R' + u(d.pr) + ' in each corner, the same as its radius.',
+          ref: { tool: 2, shape: 'rect', side: 'inside', x0: -PX * k, y0: -PY * k, w: d.px * k, h: d.py * k, r: d.pr * k, cx: 0, cy: 0, d: d.px * k, depth: d.pd * k, depthPerPass: d.pdp * k, rpm: d.f.em[0], feed: fz(d.f.em[1]) },
+          keys: [['shape'], ['side'], ['x0', 0.01], ['y0', 0.01], ['w', 0.01], ['h', 0.01], ['r', 0.02], ['depth', 0.01]] },
+        { title: 'Drill the corner reliefs', type: 'drill',
+          text: 'The plate has sharp corners, and the step has R' + u(d.pr) + ' corners. Drill a relief right on each step corner so the part\u2019s corners have somewhere to go: T3 at (−' + u(PX) + ', −' + u(PY) + '), (' + u(PX) + ', −' + u(PY) + '), (' + u(PX) + ', ' + u(PY) + ') and (−' + u(PX) + ', ' + u(PY) + '), ' + u(d.drd) + ' deep, G83, ' + u(d.peck) + ' per peck.',
+          why: 'Without reliefs the plate\u2019s corners land on the corner radius and the part sits up crooked. The drill eats past the radius, so the part seats flat on the step and grips on its sides. Machinists call these mouse ears. Go a little deeper than the step so the drill point clears the floor. Each hole breaks a little into the gap between the jaws, so the drill is not cutting all the way around: feed it easy so it doesn\u2019t wander.',
+          ref: { tool: 3, cycle: 'G83', depth: d.drd * k, peck: d.peck * k, dwell: 0, rpm: d.f.dr[0], feed: fz(d.f.dr[1]), points: C.map(function (c) { return { x: c[0] * k, y: c[1] * k }; }) },
+          keys: [['tool'], ['cycle'], ['depth', 0.02], ['points', 0.01]] },
+        { title: 'Before you open the vise', type: 'info',
+          text: 'Deburr the step with a file, blow the chips out of the reliefs, then open the vise and pull the spacer. Mark the jaws (front and back) with a paint pen so they go back on the same way. Leave G54 alone: op 2 starts from it.',
+          why: 'A burr on the step lifts the part. A chip in a relief tips it. And if the jaws come off, they have to go back in the same spot or the step is no longer on your zero.' }
+      ]
+    };
+  }
+
+  // ================= LESSON 6: OP 2, FLIP THE PART =================
+  function op2(sys) {
+    var mm = sys === 'mm', d = SJ[sys], k = d.k, u = function (v) { return L(v, k); }, fz = function (v) { return mm ? v : v * IN; };
+    var H = d.part / 2, RAW = mm ? 51.5 : 2.0625, so = d.thk - d.pd, dep = d.rim + (mm ? 0.2 : 0.01), g = g54(sys);
+    var tools = mm ? [{ t: 2, name: '‹6› mm 2-flute carbide end mill', type: 'end mill', dia: 6 }, { t: 5, name: '‹10› mm 90\u00b0 carbide chamfer mill', type: 'chamfer mill', dia: 10 }]
+                   : [{ t: 2, name: '1/4 (‹6.35›) 2-flute carbide end mill', type: 'end mill', dia: 0.25 * IN }, { t: 5, name: '3/8 (‹9.525›) 90\u00b0 carbide chamfer mill', type: 'chamfer mill', dia: 0.375 * IN }];
+    var em = mm ? [10000, 800] : [10000, 32], ch = mm ? [8000, 600] : [8000, 24];
+    var part = function (x, y) { if (Math.abs(x) > H * k || Math.abs(y) > H * k) return null; return 0; };
+    return {
+      id: 'm-op2' + (mm ? '' : '-in'), mode: 'mill', name: 'Op 2: Flip the Part', level: 0, lesson: true, extra: true, tag: 'LESSON 6 \u00b7 OP 2' + (mm ? '' : ' (INCH)'), mat: 'al',
+      choice: mm ? 'the ‹100› mm plate' : 'the 4 in plate',
+      blurb: 'Finish the Day One plate. Flip it into the soft jaws, set zero off the jaws, cut away the raw edge the first op could not reach and break the bottom edges. Now it is done.',
+      stock: { w: 2 * RAW * k, h: 2 * RAW * k, t: d.thk * k, top: 0, x0: -RAW * k, y0: -RAW * k }, vise: { stickout: so * k, jawW: d.len * k }, tools: tools,
+      job: { part: 'DAY ONE PLATE, OP 2', pn: 'OW-001' + (mm ? '' : '-IN') + ' rev A, OP 2', mat: '6061-T6 aluminum', qty: '1',
+        stock: 'The Day One plate after op 1, flipped finished face down into the Lesson 5 soft jaws', note: 'Do not mark the finished sides or the pocket face. The part is not done until both sides match the print.' },
+      drawing: {
+        feats: [{ k: 'rect', x: -H * k, y: -H * k, w: d.part * k, h: d.part * k }],
+        dims: [{ d: 'h', a: [-H * k, H * k], b: [H * k, H * k], off: 10, t: R(d.part * k) }, { d: 'v', a: [H * k, -H * k], b: [H * k, H * k], off: 10, t: R(d.part * k) }],
+        notes: ['OP 2: BOTTOM SIDE UP. SIDES ' + u(d.part) + ' SQ FULL DEPTH, ' + u(d.thk) + ' THK', 'BREAK ALL EDGES C' + u(d.cham), 'X0 Y0 = CENTER (FROM THE SOFT JAWS), Z0 = TOP AS IT SITS'] },
+      part: part,
+      target: function (x, y) { if (Math.abs(x) <= H * k && Math.abs(y) <= H * k) return { z: 0, care: true }; return { z: -dep * k, care: true }; },
+      edges: function (x, y) { return Math.min(rectE(x, y, H * k, H * k), rectE(x, y, RAW * k, RAW * k)); },
+      holes: [],
+      steps: [
+        { title: 'What op 2 is', type: 'info', hl: ['#btnJob'],
+          text: 'Most parts take two ops: you can\u2019t cut the side that is sitting on the vise. Op 1 (Day One) cut the top, the pocket, the holes and the top ' + u(d.thk - d.rim) + ' of the sides. The bottom ' + u(d.rim) + ' of the sides is still the raw ' + u(2 * RAW) + ' saw cut. Now the plate is flipped, pocket side down, in the soft jaws from Lesson 5. It sits ' + u(d.pd) + ' down in the step, so ' + u(so) + ' sticks up.',
+          why: 'Why no facing? Day One faced ' + (mm ? '‹1.05›' : '‹0.05›') + ' off the top of the bar to make the ' + u(d.thk) + ' thickness, so the bottom is the bar\u2019s flat mill finish and the thickness is already right. When a print calls for both faces finished, you buy thicker stock and split the extra between op 1 and op 2.' },
+        { title: 'Zero comes from the jaws', type: 'setup',
+          text: 'Don\u2019t edge-find this part. The edges you can reach are the raw saw-cut ones, and they are not centered on the finished part. The step you cut in the jaws IS the part\u2019s location. When you cut the jaws, G54 was X' + u(g.x / k) + ' Y' + u(g.y / k) + ' Z' + u(g.z / k) + ' (top of the jaws), and the step was centered on X0 Y0. The plate is ' + u(d.thk) + ' thick and sits ' + u(d.pd) + ' down in the step. Enter G54 for op 2, with Z0 on the top of the part as it sits.',
+          why: 'X and Y stay the same: the step is centered on them. Z moves up by how far the part sticks out of the jaws: ' + u(d.thk) + ' \u2212 ' + u(d.pd) + ' = ' + u(so) + ', so G54 Z = ' + u(g.z / k) + ' + ' + u(so) + '. If you had flipped it on parallels in hard jaws instead, you would have to pick up the finished sides below the raw edge with an indicator or probe to find center, because the raw edges lie.',
+          ref: { g54x: g.x, g54y: g.y, g54z: g.z + so * k }, keys: [['g54x', 0.02], ['g54y', 0.02], ['g54z', 0.02]] },
+        { title: 'Cut away the raw edge', type: 'profile',
+          text: 'Profile the sides to ' + u(d.part) + ' square: RECT, OUTSIDE, corner X0 −' + u(H) + ', Y0 −' + u(H) + ', width ' + u(d.part) + ', height ' + u(d.part) + ', radius ' + u(0) + ', ' + u(dep) + ' deep in two passes of ' + u(dep / 2) + '. T2 end mill.',
+          why: 'Op 1 cut the sides ' + u(d.thk - d.rim) + ' down from the old top, which leaves ' + u(d.rim) + ' from this side. Going ' + u(dep) + ' overlaps the op 1 cut a little, so there is no lip where the two ops meet. The jaw tops are ' + u(so) + ' below Z0, so the end mill stays ' + u(so - dep) + ' above them.',
+          ref: { tool: 2, shape: 'rect', side: 'outside', x0: -H * k, y0: -H * k, w: d.part * k, h: d.part * k, r: 0, cx: 0, cy: 0, d: d.part * k, depth: dep * k, depthPerPass: dep / 2 * k, rpm: em[0], feed: fz(em[1]) },
+          keys: [['shape'], ['side'], ['x0', 0.01], ['y0', 0.01], ['w', 0.01], ['h', 0.01], ['depth', 0.01]] },
+        { title: 'Break the bottom edges', type: 'mchamfer',
+          text: 'Same as Day One, now on this side. T5 chamfer mill around the outside: RECT, OUTSIDE, corner −' + u(H) + ', −' + u(H) + ', ' + u(d.part) + ' by ' + u(d.part) + ', radius ' + u(0) + '. Chamfer size ' + u(d.cham) + ', tip offset ' + u(d.cham) + '.',
+          why: 'The print says BREAK ALL EDGES, and these four edges were sitting in the vise on op 1. The chamfer also knocks off the burr the end mill just pushed up.',
+          ref: { tool: 5, shape: 'rect', side: 'outside', x0: -H * k, y0: -H * k, w: d.part * k, h: d.part * k, r: 0, cx: 0, cy: 0, d: d.part * k, size: d.cham * k, tipOff: d.cham * k, rpm: ch[0], feed: fz(ch[1]) },
+          keys: [['shape'], ['side'], ['x0', 0.01], ['y0', 0.01], ['w', 0.01], ['h', 0.01], ['size', 0.01]] },
+        { title: 'Check it before it leaves', type: 'info',
+          text: 'Mic the thickness in four corners (' + u(d.thk) + '), caliper both sides (' + u(d.part) + '), and run a fingernail over the line where op 1 met op 2. You should not feel a step. Check the pocket face for jaw marks.',
+          why: 'This is the first part you made from both sides. Checking it now is how you learn whether your zero and your jaws are good, before you run 20 of them.' }
+      ]
+    };
+  }
+
+  // insert right after Lesson 4 (Holes and Threads) so the lessons read in order
+  var at = P.map(function (p) { return p.id; }).indexOf('m-holes-threads-in'); at = at < 0 ? P.length : at + 1;
+  var add = [softJaws('mm'), softJaws('in'), op2('mm'), op2('in')];
+  add[0].twin = add[1].id; add[1].twinOf = add[0].id; add[1].unit = 'in';
+  add[2].twin = add[3].id; add[3].twinOf = add[2].id; add[3].unit = 'in';
+  P.splice.apply(P, [at, 0].concat(add));
+})(window);
+
+</script>
+<script>
 /* Outpost Shop Class - project packs (unlock with a code). Every mill pack part comes in Metric and Standard (inch). Coordinates in mm internally. */
 (function (root) {
   'use strict';
@@ -2286,7 +2437,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   var CERTMODE = false; try { CERTMODE = localStorage.getItem('oscCertMode') === '1'; } catch (e) {}
   function certData() { try { return JSON.parse(localStorage.getItem('oscCert') || '{}'); } catch (e) { return {}; } }
   function saveCert(c) { try { localStorage.setItem('oscCert', JSON.stringify(c)); } catch (e) {} }
-  function certNeed() { return PROJECTS.filter(function (p) { return !p.pack && !p.free && p.unit !== 'in'; }); }
+  function certNeed() { return PROJECTS.filter(function (p) { return !p.pack && !p.free && !p.extra && p.unit !== 'in'; }); }
   function certPanel() {
     var cc = certData(), need = certNeed(), done = need.filter(function (q) { return cc[q.id]; });
     var o = el('div', 'syspick'); o.setAttribute('role', 'dialog'); o.style.cssText = 'position:fixed;inset:0;background:rgba(3,8,14,.8);display:flex;align-items:center;justify-content:center;z-index:80;overflow:auto';
@@ -2488,8 +2639,6 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     { name: 'Around the House', mode: 'MILL', blurb: 'Useful things you will actually use: a bottle opener, a phone stand, a knife block, and wall hooks for your tools. Quick jobs that look great on the shelf.' },
     { name: 'Machined Train Set', mode: 'MILL + LATHE', blurb: 'A metal toy train that screws together: turn the wheels, axles and smokestack on the lathe with threaded ends, mill the engine body, cab and cars, and tap the holes that hold it all together.' },
     { name: 'Holiday Ornaments', mode: 'MILL + LATHE', blurb: 'Festive quick jobs for every season: Christmas ornaments and stars, Halloween pumpkins and bats, turned bells and baubles. Engrave a name and it is a gift.' },
-    { name: 'Cut Soft Jaws', mode: 'MILL', blurb: 'Get ready for op 2. Bolt aluminum soft jaws on the vise, clamp a spacer, and machine a pocket shaped like your part so it sits in the same spot every time, flipped over and held tight without marking the finished side.' },
-    { name: 'Op 2: Flip the Part', mode: 'MILL', blurb: 'Finish the Day One plate. Flip it in soft jaws or on parallels, re-find zero off the finished features, face the bottom to thickness and clean up the edges the first op could not reach. The part is not done until op 2 is.' },
     { name: 'Clamps in the Way', mode: 'MILL', blurb: 'A part held down with strap clamps instead of a vise. Set your safe Z (initial point) high enough to clear the clamps, plan the path around them, and move the clamps halfway through the job without losing your zero.' },
     { name: 'Probing Day', mode: 'MILL', blurb: 'Set up a job the modern way: calibrate the spindle probe on a ring gauge, run WEB and BORE cycles to set G54, then measure every tool on the setter with B1, B2 and B3. Then catch what happens when the probe is out of calibration.' },
     { name: 'Advanced: Scary Tools', mode: 'MILL', blurb: 'Woodruff and keyseat cutters (enter from the side, feed out before you retract), rigid tapping blind holes without snapping a tap, chamfer mills and deburring, and what to do after a crash.' },
