@@ -2397,10 +2397,21 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     o.onclick = function (e) { if (e.target === o) o.remove(); };
     row.appendChild(bi); row.appendChild(bm); row.appendChild(bx); c.appendChild(row); o.appendChild(c); document.body.appendChild(o);
   }
+  // community links: the AI for Machinists Facebook group and its Discord
+  function communityBar() {
+    if ($('#community')) return; var bar = document.querySelector('.modes'); if (!bar) return;
+    var d = el('div', 'community'); d.id = 'community';
+    d.style.cssText = 'margin:10px 0 4px;font-size:14px;color:#9fb3c8;display:flex;flex-wrap:wrap;gap:10px;align-items:center';
+    d.appendChild(el('span', null, 'Questions, or want to share how you run your shop? Join us:'));
+    [['AI for Machinists on Facebook', 'https://www.facebook.com/groups/29811313531865107'], ['Discord', 'https://discord.gg/ZMnNF279gU']].forEach(function (l) {
+      var a = el('a', 'btn', l[0]); a.href = l[1]; a.target = '_blank'; a.rel = 'noopener'; a.style.textDecoration = 'none'; d.appendChild(a);
+    });
+    bar.parentNode.insertBefore(d, bar.nextSibling);
+  }
   var CODE_URL_DONE = false;
   function renderHome() {
     if (!CODE_URL_DONE) { CODE_URL_DONE = true; try { var cm = /[?&#]code=([^&]+)/.exec(location.search + location.hash); if (cm) tryCode('Project packs', decodeURIComponent(cm[1])); } catch (e) {} }
-    $('#home').hidden = false; $('#play').hidden = true; certModeBtn(); testerBar();
+    $('#home').hidden = false; $('#play').hidden = true; certModeBtn(); communityBar(); testerBar();
     document.querySelectorAll('.modebtn').forEach(function (b) { b.classList.toggle('on', b.dataset.m === ST.mode); });
     var g = $('#cards'); g.innerHTML = '';
     var pbar = $('#packbar'); if (!pbar) { pbar = el('div', 'packbar'); pbar.id = 'packbar'; g.parentNode.insertBefore(pbar, g); }
