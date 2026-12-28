@@ -4193,10 +4193,10 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
         var tn = String(u.tool || BL);
         if (s0.type === 'lface') {
           head([['UNo.', 6], ['UNIT', 8], ['PART', 6], ['CPT-X', 10], ['CPT-Z', 10], ['FIN-X', 8], ['FIN-Z', 8]]);
-          row([[String(un++), 6], ['EDG', 8], ['FCE', 6], [nv(u.startDia), 10, E(i, setL('startDia'))], [nv(u.zStart), 10, E(i, setL('zStart'))], ['0.', 8], ['0.', 8]]);
+          row([[String(un++), 6], ['EDG', 8], ['FACE', 6], [nv(u.startDia), 10, E(i, setL('startDia'))], [nv(u.zStart), 10, E(i, setL('zStart'))], ['0.', 8], ['0.', 8]]);
           head(lhead);
           row([['R 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [nv(u.doc), 9, E(i, setL('doc'))], [lcs(u.rpm, u.startDia), 7, E(i, setLCS('startDia'))], [fv(u.feed), 8, E(i, setF('feed'))]], 'cy');
-          head([['FIG', 4], ['PTN', 6], ['S-X', 10], ['S-Z', 10], ['F-X', 10], ['F-Z', 10]]);
+          head([['FIG', 4], ['PTN', 6], ['SPT-X', 10], ['SPT-Z', 10], ['FPT-X', 10], ['FPT-Z', 10]]);
           row([['1', 4], ['LIN', 6], [nv(u.startDia), 10], [nv(u.zEnd), 10, E(i, setL('zEnd'))], ['0.', 10], [nv(u.zEnd), 10]]);
         } else if (s0.type === 'turn') {
           var tz = num0(u.zStart), tl = num0(u.length), tend = isFinite(tz) && isFinite(tl) ? tz - tl : NaN;
@@ -4205,7 +4205,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
           head(lhead);
           row([['R 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [nv(u.doc), 9, E(i, setL('doc'))], [lcs(u.rpm, u.startDia), 7, E(i, setLCS('startDia'))], [fv(u.feed), 8, E(i, setF('feed'))]], 'cy');
           row([['F 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [BL, 9], [lcs(u.rpm, u.startDia), 7, E(i, setLCS('startDia'))], [fv(u.finishFeed), 8, E(i, setF('finishFeed'))]], 'cy');
-          head([['FIG', 4], ['PTN', 6], ['S-X', 10], ['S-Z', 10], ['F-X', 10], ['F-Z', 10]]);
+          head([['FIG', 4], ['PTN', 6], ['SPT-X', 10], ['SPT-Z', 10], ['FPT-X', 10], ['FPT-Z', 10]]);
           row([['1', 4], ['LIN', 6], [nv(u.dia), 10, E(i, setL('dia'))], [nv(u.zStart), 10], [nv(u.dia), 10], [nv(tend), 10, E(i, function (u, t2) { var e = parseFloat(toMM(t2)), z0 = num0(u.zStart); if (isFinite(e) && isFinite(z0)) u.length = String(+(z0 - e).toFixed(4)); })]]);
         } else if (s0.type === 'lprofile') {
           head([['UNo.', 6], ['UNIT', 8], ['PART', 6], ['CPT-X', 10], ['CPT-Z', 10], ['FIN-X', 8], ['FIN-Z', 8]]);
@@ -4213,7 +4213,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
           head(lhead);
           row([['R 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [nv(u.doc), 9, E(i, setL('doc'))], [lcs(u.rpm, u.stockDia), 7, E(i, setLCS('stockDia'))], [fv(u.feed), 8, E(i, setF('feed'))]], 'cy');
           row([['F 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [BL, 9], [lcs(u.rpm, u.stockDia), 7, E(i, setLCS('stockDia'))], [fv(u.finishFeed), 8, E(i, setF('finishFeed'))]], 'cy');
-          head([['FIG', 4], ['PTN', 6], ['S-X', 10], ['S-Z', 10], ['F-X', 10], ['F-Z', 10], ['R', 8], ['CONV', 5]]);
+          head([['FIG', 4], ['PTN', 6], ['SPT-X', 10], ['SPT-Z', 10], ['FPT-X', 10], ['FPT-Z', 10], ['RADIUS', 8], ['', 5]]);
           var px = u.startDia, pz = u.startZ;
           (u.segs || []).forEach(function (g, k) {
             var arc = g.type === 'arc', dch = Math.abs(num0(g.d) - num0(px)) > 1e-6, zch = Math.abs(num0(g.z) - num0(pz)) > 1e-6;
@@ -4236,9 +4236,9 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
           row([[String(un++), 6], ['T.GRV', 8], ['OUT', 6], ['0.', 8], ['0.', 8]]);
           head(lhead);
           row([['F 1', 6], ['GROOVE', 10], [nv(u.toolWidth), 6, E(i, setL('toolWidth'))], [tn, 4], ['0', 5], [BL, 9], [lcs(u.rpm, u.startDia), 7, E(i, setLCS('startDia'))], [fv(u.feed), 8, E(i, setF('feed'))]], 'cy');
-          head([['FIG', 4], ['PTN', 6], ['S-X', 10], ['S-Z', 10], ['F-X', 10], ['F-Z', 10], ['WID', 8]]);
+          head([['FIG', 4], ['PTN', 6], ['SPT-X', 10], ['SPT-Z', 10], ['FPT-X', 10], ['FPT-Z', 10], ['WID', 8]]);
           row([['1', 4], ['SQR', 6], [nv(u.startDia), 10, E(i, setL('startDia'))], [nv(front), 10], [nv(u.dia), 10, E(i, setL('dia'))], [nv(u.z), 10, E(i, setL('z'))], [nv(u.width), 8, E(i, setL('width'))]]);
-          out.push('<span class="cn">(S-Z is the front wall, F-Z is the chuck-side wall; WID is the groove width)</span>');
+          out.push('<span class="cn">(SPT-Z is the front wall, FPT-Z is the chuck-side wall; WID is the groove width)</span>');
         }
         out.push('');
       });
@@ -4316,7 +4316,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function renderConv() {
     var box = $('#convwrap'); if (!box) return; var L = convListing();
     if (!L) { box.innerHTML = ''; return; }
-    if (L.lathe) box.innerHTML = '<div class="convnote">This is PROGRAM EDIT for the lathe: your whole job, unit by unit, laid out the way shop-floor turning controls do it. Tap any yellow number and type, just like on the machine, and press Enter. Unit 0 is the common unit: material, the bar size (OD-MAX), how far it sticks out (LENGTH) and the stock left on the face (WORK FACE). Then one unit per operation: EDG faces the end, BAR OUT turns the outside, CNR breaks a corner, T.GRV cuts a groove. Each unit has its tool lines (R for roughing, F for finishing) and its shape (FIG lines). X is always a diameter. Type a new C-SP and the RPM is worked out for you. \u2666 means blank.</div><pre class="conv">' + L.html + '</pre>';
+    if (L.lathe) box.innerHTML = '<div class="convnote">This is PROGRAM EDIT for the lathe: your whole job, unit by unit, laid out the way shop-floor turning controls do it. Tap any yellow number and type, just like on the machine, and press Enter. Unit 0 is the common unit: material, the bar size (OD-MAX), how far it sticks out (LENGTH) and the stock left on the face (WORK FACE). Then one unit per operation: EDG faces the end, BAR OUT turns the outside, CNR breaks a corner, T.GRV cuts a groove. Each unit has its tool lines (R for roughing, F for finishing) and its shape (FIG lines): SPT is the start point, FPT is the finish point. X is always a diameter. Type a new C-SP and the RPM is worked out for you. \u2666 means blank.</div><pre class="conv">' + L.html + '</pre>';
     else box.innerHTML = '<div class="convnote">This is PROGRAM EDIT: your whole job, unit by unit, the way shop-floor conversational controls lay it out. Tap any yellow number and type, just like on the machine, and press Enter. Unit 0 holds the material and INITIAL-Z, then the work offset, then one unit per operation with its tool line (SNo.) and its shape (FIG). Type a new C-SP or FR and the RPM and feed are worked out for you. \u2666 means blank.</div><pre class="conv">' + L.html + '</pre>';
     [].forEach.call(box.querySelectorAll('input.ce'), function (inp) {
       var b = L.binds[+inp.dataset.b];
