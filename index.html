@@ -4445,6 +4445,39 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     if (pass && ST.certRun && !(ST.shown || []).some(Boolean)) { var cid = p.twinOf || p.id, cc = certData(); if (!cc[cid]) { cc[cid] = { d: new Date().toISOString().slice(0, 10), sys: p.unit === 'in' ? 'in' : 'mm' }; saveCert(cc); }
       var cdone = certNeed().filter(function (q) { return cc[q.id]; }).length; r.appendChild(el('div', 'msg ok', 'CERTIFIED RUN COMPLETE: logged for your certificate (' + cdone + ' of ' + certNeed().length + ' basic jobs).' + (cdone === certNeed().length ? ' All done. Open CERTIFICATE on the home screen.' : ''))); }
     else if (pass && ST.certRun) r.appendChild(el('div', 'msg warn', 'Not logged for the certificate: Show me was used on this run.'));
+    if (pass) r.appendChild(feedbackBox(p));
+  }
+
+  // ---------- one-tap lesson feedback (anonymous count, plus optional email or group post) ----------
+  function feedbackBox(p) {
+    var box = el('div', 'msg tip'); box.id = 'fbBox';
+    var said = {}; try { said = JSON.parse(localStorage.getItem('oscFb') || '{}'); } catch (e) {}
+    var name = p.name || p.id;
+    var links = function (how) {
+      var w = el('div'); w.style.cssText = 'margin-top:8px;display:flex;gap:8px;flex-wrap:wrap';
+      var m = el('a', 'btn', 'EMAIL ME WHAT YOU THINK'); m.href = 'mailto:outpostworkshopgames@gmail.com?subject=' + encodeURIComponent('Shop Class feedback: ' + name) + '&body=' + encodeURIComponent((how === 'down' ? 'What went wrong or was confusing in "' : 'What I thought of "') + name + '":\n\n\nMy machine / control (if any):\n'); m.style.textDecoration = 'none';
+      var g = el('a', 'btn', 'POST IT IN THE GROUP'); g.href = 'https://www.facebook.com/groups/1515827953809779'; g.target = '_blank'; g.rel = 'noopener'; g.style.textDecoration = 'none';
+      w.appendChild(m); w.appendChild(g); return w;
+    };
+    var thanks = function (how) {
+      box.innerHTML = '';
+      box.appendChild(el('b', null, how === 'down' ? 'Thanks. Tell me what was off and I\u2019ll fix it. ' : 'Thanks, that helps. '));
+      box.appendChild(document.createTextNode(how === 'down' ? 'A real person reads these.' : 'If you\u2019ve got a minute, a line or two about what worked (or didn\u2019t) helps the next new guy.'));
+      box.appendChild(links(how));
+    };
+    if (said[p.id]) { thanks(said[p.id]); return box; }
+    box.appendChild(el('b', null, 'How was this lesson? '));
+    box.appendChild(document.createTextNode('One tap, no sign-up.'));
+    var row = el('div'); row.style.cssText = 'margin-top:8px;display:flex;gap:8px;flex-wrap:wrap';
+    var tap = function (how) {
+      said[p.id] = how; try { localStorage.setItem('oscFb', JSON.stringify(said)); } catch (e) {}
+      try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'feedback-' + how + '-' + p.id, title: (how === 'up' ? 'Good: ' : 'Needs work: ') + name, event: true }); } catch (e) {}
+      thanks(how);
+    };
+    var up = el('button', 'btn primary', '\ud83d\udc4d GOOD'); up.type = 'button'; up.onclick = function () { tap('up'); };
+    var dn = el('button', 'btn', '\ud83d\udc4e NEEDS WORK'); dn.type = 'button'; dn.onclick = function () { tap('down'); };
+    row.appendChild(up); row.appendChild(dn); box.appendChild(row);
+    return box;
   }
 
   // ---------- help manual ----------
