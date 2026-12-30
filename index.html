@@ -784,7 +784,9 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     function toolOn(u, i) {
       var t = Math.max(1, Math.round(n(u.tool, 1))), tt = (t < 10 ? '0' : '') + t;
       out('(UNIT: ' + (UNIT_LABELS[u.type] || u.type).toUpperCase() + ')');
-      out('G28 U0 W0'); out('T' + tt + tt); out('G97 S' + Math.round(n(u.rpm, 1200)) + ' M3'); out('M8');
+      out('G28 U0 W0'); out('T' + tt + tt);
+      if (u.type === 'xdrill' || u.type === 'fdrill') { out('M5'); out('M14 (C-AXIS ON. THIS CODE VARIES BY MACHINE)'); out('G28 H0'); out('G97 S' + Math.round(n(u.rpm, 2000)) + ' M13 (LIVE TOOL ON)'); out('M8'); return; }
+      out('G97 S' + Math.round(n(u.rpm, 1200)) + ' M3'); out('M8');
     }
     out('%'); out('(' + (prog.name || 'LATHE PART').toUpperCase() + ')');
     out('(OUTPOST SHOP CLASS - LATHE, X = DIAMETER)'); out('G18 G21 G40 G99');
@@ -863,6 +865,23 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
           out('G92 X' + f3(xd) + ' Z' + f3(zth) + ' F' + f3(pt));
           [[xd, zs, 'rapid'], [xd, zth, 'feed'], [Dm + clr * 2, zth, 'rapid'], [Dm + clr * 2, zs, 'rapid']].forEach(function (q) { moves.push({ type: q[2], f: pt, rpm: rpm, u: i, pts: [{ x: cur.x, z: cur.z }, { x: q[0], z: q[1] }] }); cur = { x: q[0], z: q[1] }; });
         }
+      } else if (u.type === 'knurl') {
+        var Dk = n(u.dia, 18), kz0 = n(u.zStart, -3), kz1 = n(u.z, -25), kd = Math.max(0.05, n(u.depth, 0.3));
+        out('(KNURL: PRESS IN, DWELL, FEED ALONG, PULL OUT. SLOW SPINDLE, LOTS OF COOLANT)');
+        mv('rapid', Dk + clr * 2, kz0, 0, rpm, i); mv('feed', Dk - 2 * kd, kz0, fd / 2, rpm, i); out('G4 P500'); mv('feed', Dk - 2 * kd, kz1, fd, rpm, i); mv('rapid', Dk + clr * 2, kz1, 0, rpm, i);
+      } else if (u.type === 'xdrill' || u.type === 'fdrill') {
+        var hn = Math.min(24, Math.max(1, Math.round(n(u.holes, 1)))), c0 = n(u.c, 0), Fm = Math.max(1, n(u.feed, 80)), frv = Fm / Math.max(1, rpm), ax = u.type === 'fdrill';
+        var sD = n(u.startDia, 20), hdp = Math.max(0, n(u.depth, 5)), fz0 = n(u.zStart, 0);
+        var hx = ax ? n(u.bcd, 30) : sD + clr * 2, hz = ax ? fz0 + clr : n(u.z, -10), ex = ax ? hx : sD - 2 * hdp, ez = ax ? fz0 - hdp : hz;
+        var lm = function (x, z, f, ft) { moves.push({ type: 'feed', f: f, rpm: rpm, u: i, live: 1, feat: ft || null, pts: [{ x: cur.x, z: cur.z }, { x: x, z: z }] }); cur = { x: x, z: z }; };
+        out(ax ? '(FACE DRILL WITH THE AXIAL LIVE TOOL: SPINDLE HOLDS THE C ANGLE, THE DRILL TURNS)' : '(CROSS DRILL WITH THE RADIAL LIVE TOOL: SPINDLE HOLDS THE C ANGLE, THE DRILL TURNS)');
+        out('G98 (FEED PER MINUTE)'); mv('rapid', hx, hz, 0, rpm, i);
+        for (var hk = 0; hk < hn; hk++) {
+          var ca = ((c0 + 360 * hk / hn) % 360 + 360) % 360;
+          out('G0 C' + f3(ca)); out('G1 X' + f3(ex) + ' Z' + f3(ez) + ' F' + f3(Fm)); out('G0 X' + f3(hx) + ' Z' + f3(hz));
+          lm(ex, ez, frv, { ax: ax, c: ca, d: n(u.toolDia, 5), depth: hdp, z: ax ? fz0 : hz, dia: sD, bcd: hx, ex: ex, ez: ez }); lm(hx, hz, 4000 / Math.max(1, rpm));
+        }
+        out('M15 (C-AXIS OFF)'); out('G99 (FEED PER REV)');
       } else if (u.type === 'partoff') {
         var Dp = n(u.startDia, stockD), zp = n(u.z, -30), twp = Math.max(0.5, n(u.toolWidth, 3));
         mv('rapid', Dp + clr * 2, zp, 0, rpm, i); mv('rapid', Dp + 1, zp, 0, rpm, i); mv('feed', -0.5, zp, fd, rpm, i); mv('rapid', Dp + clr * 2, zp, 0, rpm, i);
@@ -873,7 +892,7 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     var lines = L.map(function (s, k) { return s === '%' ? s : 'N' + (k + 1) + ' ' + s; });
     return { text: lines.join('\n'), moves: moves, warnings: warn };
   }
-  var UNIT_LABELS = { lface: 'Face', turn: 'OD Turn', chamfer: 'Chamfer', groove: 'Groove', partoff: 'Part Off', lprofile: 'Profile', thread: 'Thread' };
+  var UNIT_LABELS = { lface: 'Face', turn: 'OD Turn', chamfer: 'Chamfer', groove: 'Groove', partoff: 'Part Off', lprofile: 'Profile', thread: 'Thread', knurl: 'Knurl', xdrill: 'Cross Drill', fdrill: 'Face Drill' };
   root.LATHE = { build: build, UNIT_LABELS: UNIT_LABELS, profilePts: profilePts, profileR: profileR };
 })(window);
 
@@ -895,7 +914,10 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     turn: { t: 1, name: 'CNMG turning tool', type: 'turning', dia: 0 },
     groove3: { t: 2, name: '‹3› mm groove tool', type: 'grooving', width: 3 },
     vprof: { t: 3, name: '35\u00b0 V profile tool', type: 'profiling', dia: 0 },
-    thread60: { t: 4, name: '60\u00b0 threading tool', type: 'threading', dia: 0 }
+    thread60: { t: 4, name: '60\u00b0 threading tool', type: 'threading', dia: 0 },
+    knurl: { t: 5, name: 'Diamond knurling tool', type: 'knurling', dia: 0 },
+    liveX: { t: 6, name: '‹5› mm live drill, radial', type: 'live drill', dia: 5, axis: 'x' },
+    liveZ: { t: 7, name: '‹4› mm live drill, axial', type: 'live drill', dia: 4, axis: 'z' }
   };
   function inRect(x, y, x0, y0, w, h) { return x >= x0 && x <= x0 + w && y >= y0 && y <= y0 + h; }
 
@@ -1670,6 +1692,56 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     ]
   });
 
+  P.push({
+    id: 'l-knurl', mode: 'lathe', name: 'Knurled Handle', level: 5,
+    blurb: 'Turn a handle and roll a diamond knurl onto it for grip.',
+    stock: { dia: 20, stick: 45, top: 0.5 },
+    tools: [LATHE_TOOLS.turn, LATHE_TOOLS.knurl],
+    profile: [[0, 8], [-1, 9], [-32, 9], [-32, 10], [-45, 10]],
+    drawing: { dims: [{ d: 'dia', z: -16, r: 9, t: 'Ø18' }, { d: 'len', a: -4, b: -28, t: '24', lvl: 1 }, { d: 'len', a: 0, b: -32, t: '32', lvl: 2 }], notes: ['MEDIUM DIAMOND KNURL, Z-‹4› TO Z-‹28›', 'CHAMFER ‹1› x 45\u00b0, STOCK Ø‹20›'] },
+    target: function (z) { if (z > 0) return 0; if (z > -1) return 8 - z; if (z > -32) return 9; return 10; },
+    // the knurled band is not graded point by point, only the plain ends and the shoulder
+    edges: function (z) { return z < -3.4 && z > -28.6 ? 0 : Math.min(Math.abs(z), Math.abs(z + 32)); },
+    steps: [
+      { title: 'Face the end', type: 'lface', text: 'Face from Z start ‹0.5› to Z0, start diameter ‹20›.', why: 'Face first, every time.',
+        ref: { tool: 1, zStart: 0.5, zEnd: 0, doc: 0.5, startDia: 20, rpm: 1600, feed: 0.15 }, keys: [['zStart', 0.01], ['zEnd', 0.01], ['startDia', 0.01]] },
+      { title: 'Turn the handle diameter', type: 'turn', text: 'Turn from Ø‹20› to Ø‹18›, ‹32› long from Z0.', why: 'A knurl only tracks cleanly on a round, true diameter. Turn it first, then knurl it in the same chucking.',
+        ref: { tool: 1, startDia: 20, dia: 18, length: 32, zStart: 0, doc: 1, finish: 0.2, rpm: 1800, feed: 0.25, finishFeed: 0.1 }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01]] },
+      { title: 'Chamfer the end', type: 'chamfer', text: 'Break the front edge: edge diameter ‹18›, chamfer size ‹1›, at Z0.', why: 'Chamfer before you knurl. A knurl throws a burr at its ends, and a chamfer gives it somewhere to go.',
+        ref: { tool: 1, dia: 18, size: 1, z: 0, rpm: 1800, feed: 0.1 }, keys: [['dia', 0.01], ['size', 0.01], ['z', 0.01]] },
+      { title: 'Roll the knurl', type: 'knurl', text: 'Switch to T5, the diamond knurling tool. Knurl the Ø‹18› from Z-‹4› to Z-‹28›. Press in ‹0.3› per side, 300 RPM, feed ‹0.3› mm/rev.',
+        why: 'Knurling does not cut. Two hard wheels press the metal and push it up into diamonds, so it wants a slow spindle, a steady feed and plenty of coolant to wash the flakes out. The tool presses in, sits for a moment so the pattern picks up all the way around, then feeds along. The finished diameter grows a little, so if the part has to fit something, turn it slightly under first.',
+        ref: { tool: 5, dia: 18, zStart: -4, z: -28, depth: 0.3, rpm: 300, feed: 0.3 }, keys: [['dia', 0.01], ['zStart', 0.01], ['z', 0.01], ['depth', 0.01]] }
+    ]
+  });
+
+  P.push({
+    id: 'l-live', mode: 'lathe', name: 'Live Tool Hub', level: 6,
+    blurb: 'Turn a hub, then stop the spindle and drill it with live tools: a cross hole and a bolt circle.',
+    stock: { dia: 40, stick: 45, top: 0.5 },
+    tools: [LATHE_TOOLS.turn, LATHE_TOOLS.liveX, LATHE_TOOLS.liveZ],
+    profile: [[0, 12], [-15, 12], [-15, 19], [-30, 19], [-30, 20], [-45, 20]],
+    feats: [{ ax: false, c: 90, d: 5, depth: 26, z: -7.5, dia: 24 }, { ax: true, c: 0, d: 4, depth: 8, z: -15, bcd: 31 }, { ax: true, c: 90, d: 4, depth: 8, z: -15, bcd: 31 }, { ax: true, c: 180, d: 4, depth: 8, z: -15, bcd: 31 }],
+    drawing: { dims: [{ d: 'dia', z: -7.5, r: 12, t: 'Ø24' }, { d: 'dia', z: -23, r: 19, t: 'Ø38' }, { d: 'len', a: 0, b: -7.5, t: '7.5' }, { d: 'len', a: 0, b: -15, t: '15', lvl: 1 }, { d: 'len', a: 0, b: -30, t: '30', lvl: 2 }], notes: ['CROSS HOLE Ø‹5› THRU THE Ø‹24› BOSS AT Z-‹7.5›', '4 HOLES Ø‹4› x ‹8› DEEP, EQUALLY SPACED ON A Ø‹31› BOLT CIRCLE, IN THE FLANGE FACE', 'STOCK Ø‹40›'] },
+    target: function (z) { if (z > 0) return 0; if (z > -15) return 12; if (z > -30) return 19; return 20; },
+    edges: function (z) { return Math.min(Math.abs(z), Math.abs(z + 15), Math.abs(z + 30)); },
+    steps: [
+      { title: 'Face the end', type: 'lface', text: 'Face from Z start ‹0.5› to Z0, start diameter ‹40›.', why: 'Face first, every time.',
+        ref: { tool: 1, zStart: 0.5, zEnd: 0, doc: 0.5, startDia: 40, rpm: 1200, feed: 0.15 }, keys: [['zStart', 0.01], ['zEnd', 0.01], ['startDia', 0.01]] },
+      { title: 'Turn the flange', type: 'turn', text: 'Turn from Ø‹40› to Ø‹38›, ‹30› long from Z0.', why: 'Clean up the outside first so everything after it runs true to the same centerline.',
+        ref: { tool: 1, startDia: 40, dia: 38, length: 30, zStart: 0, doc: 1, finish: 0.2, rpm: 1200, feed: 0.25, finishFeed: 0.1 }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01]] },
+      { title: 'Turn the boss', type: 'turn', text: 'Turn from Ø‹38› to Ø‹24›, ‹15› long from Z0. That leaves a flange face at Z-‹15›.', why: 'All the turning gets done before any live tool work. Once the holes are in, a turning tool would hit an interrupted cut and leave burrs in them.',
+        ref: { tool: 1, startDia: 38, dia: 24, length: 15, zStart: 0, doc: 1.5, finish: 0.2, rpm: 1500, feed: 0.25, finishFeed: 0.1 }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01]] },
+      { title: 'Cross drill the boss', type: 'xdrill', text: 'Switch to T6, the ‹5› mm radial live drill. Drill one hole straight through the Ø‹24› boss at Z-‹7.5›. Part diameter ‹24›, depth ‹26› so the point breaks out the far side. C angle 90, 1 hole, 2500 RPM, feed ‹80› mm/min.',
+        why: 'This is what live tooling is for. The main spindle stops and becomes the C-axis, holding the part at an angle like an indexer, and the drill in the turret does the spinning. The hole comes out square to the centerline with no second setup on a mill. Feed is per minute now, because the spindle is not turning.',
+        ref: { tool: 6, startDia: 24, z: -7.5, depth: 26, c: 90, holes: 1, rpm: 2500, feed: 80 }, keys: [['startDia', 0.01], ['z', 0.01], ['depth', 0.01], ['c', 0.01], ['holes', 0.01]] },
+      { title: 'Drill the bolt circle', type: 'fdrill', text: 'Switch to T7, the ‹4› mm axial live drill. Drill 4 holes in the flange face on a Ø‹31› bolt circle. The face is at Z-‹15›, holes ‹8› deep. First hole at C0, 4 holes, 3000 RPM, feed ‹80› mm/min.',
+        why: 'The drill sits out at X‹31›, which is the bolt circle because X is a diameter. It never moves sideways. The C-axis turns the part a quarter turn between holes: C0, C90, C180, C270. Same idea as a bolt circle on the mill, but the part does the indexing.',
+        ref: { tool: 7, bcd: 31, zStart: -15, depth: 8, c: 0, holes: 4, rpm: 3000, feed: 80 }, keys: [['bcd', 0.01], ['zStart', 0.01], ['depth', 0.01], ['c', 0.01], ['holes', 0.01]] }
+    ]
+  });
+
+
   root.PROJECTS = P;
 })(window);
 
@@ -2398,7 +2470,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   var ST = { mode: 'mill', proj: null, step: 0, units: [], checked: [], sim: null, anim: null };
   // ---------- units: everything is stored in mm, shown in mm or inches ----------
   var U = { inch: false }; try { U.inch = localStorage.getItem('oscUnits') === 'in'; } catch (e) {}
-  var NOCONV = { dwell: 1, rpm: 1, holes: 1, startAngle: 1, tool: 1, cycle: 1, shape: 1, side: 1 };
+  var NOCONV = { dwell: 1, rpm: 1, holes: 1, c: 1, startAngle: 1, tool: 1, cycle: 1, shape: 1, side: 1 };
   function trimN(x, dp) { var s = x.toFixed(dp); if (dp > 3) s = s.replace(/0+$/, '').replace(/\.(\d{0,2})$/, function (m, d) { return '.' + (d + '000').slice(0, 3); }); return s.replace(/^(-?)0\./, '$1.').replace(/^-0+(\.0+)?$/, '0'); }
   function fmtL(mm, dp) { if (!isFinite(mm)) return ''; if (!U.inch) return String(Math.round(mm * 10000) / 10000); return trimN(mm / 25.4, dp || 4); }
   function Lu(mm) { return fmtL(mm, 3) + (U.inch ? ' in' : ' mm'); }
@@ -2452,10 +2524,13 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     edgefind: [],
     tooloff: [],
     lprofile: [['tool', 'Tool', 'tool'], ['stockDia', 'Stock diameter', 'n'], ['doc', 'Rough depth per side', 'n'], ['finish', 'Finish allowance per side', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Rough feed mm/rev', 'n'], ['finishFeed', 'Finish feed mm/rev', 'n']],
+    knurl: [['tool', 'Tool', 'tool'], ['dia', 'Diameter to knurl', 'n'], ['zStart', 'Knurl start Z', 'n'], ['z', 'Knurl end Z', 'n'], ['depth', 'Press depth per side', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed (mm/rev)', 'n']],
+    xdrill: [['tool', 'Tool', 'tool'], ['startDia', 'Part diameter at the hole', 'n'], ['z', 'Hole position Z', 'n'], ['depth', 'Hole depth from the surface', 'n'], ['c', 'First hole C angle (deg)', 'n'], ['holes', 'Number of holes', 'n'], ['rpm', 'Live tool RPM', 'n'], ['feed', 'Feed (mm/min)', 'n']],
+    fdrill: [['tool', 'Tool', 'tool'], ['bcd', 'Bolt circle diameter', 'n'], ['zStart', 'Z of the face the holes start on', 'n'], ['depth', 'Hole depth', 'n'], ['c', 'First hole C angle (deg)', 'n'], ['holes', 'Number of holes', 'n'], ['rpm', 'Live tool RPM', 'n'], ['feed', 'Feed (mm/min)', 'n']],
     thread: [['tool', 'Tool', 'tool'], ['dia', 'Major diameter', 'n'], ['minor', 'Root (minor) diameter', 'n'], ['feed', 'Pitch (feed per rev)', 'n'], ['zStart', 'Z start (in front of the part)', 'n'], ['z', 'Thread end Z', 'n'], ['doc', 'First pass depth per side', 'n'], ['rpm', 'Spindle RPM', 'n']],
     groove: [['tool', 'Tool', 'tool'], ['startDia', 'Start diameter', 'n'], ['dia', 'Bottom diameter', 'n'], ['width', 'Groove width', 'n'], ['toolWidth', 'Tool width', 'n'], ['z', 'Chuck-side wall Z', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/rev', 'n']]
   };
-  var LABEL = { stock: 'STOCK', face: 'FACE MILL', profile: 'PROFILE', pocket: 'POCKET', drill: 'DRILL', bolt: 'BOLT CIRCLE', lface: 'FACE', turn: 'OD TURN', chamfer: 'CHAMFER', mchamfer: 'CHAMFER', groove: 'GROOVE', thread: 'THREAD', lprofile: 'PROFILE TURN', setup: 'WORK OFFSET', info: 'LESSON', edgefind: 'EDGE FINDER', tooloff: 'TOOL LENGTH' };
+  var LABEL = { stock: 'STOCK', face: 'FACE MILL', profile: 'PROFILE', pocket: 'POCKET', drill: 'DRILL', bolt: 'BOLT CIRCLE', lface: 'FACE', turn: 'OD TURN', chamfer: 'CHAMFER', mchamfer: 'CHAMFER', groove: 'GROOVE', thread: 'THREAD', knurl: 'KNURL', xdrill: 'CROSS DRILL (LIVE TOOL)', fdrill: 'FACE DRILL (LIVE TOOL)', lprofile: 'PROFILE TURN', setup: 'WORK OFFSET', info: 'LESSON', edgefind: 'EDGE FINDER', tooloff: 'TOOL LENGTH' };
   function blankUnit(step) {
     var u = { type: step.type };
     F[step.type].forEach(function (f) { u[f[0]] = f[2] === 'sel' ? f[3][0][0] : ''; });
@@ -2761,6 +2836,10 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     svg.appendChild(S('rect', { x: -L, y: -R, width: L, height: R * 2, fill: 'none', stroke: BP.stock, 'stroke-width': lw, 'stroke-dasharray': (lw * 4) + ' ' + (lw * 3) }));
     var pts = p.profile.map(function (q) { return q[0] + ',' + (-q[1]); }).join(' '), pts2 = p.profile.slice().reverse().map(function (q) { return q[0] + ',' + q[1]; }).join(' ');
     svg.appendChild(S('polygon', { points: '0,0 ' + pts + ' ' + (-L) + ',0 ' + (-L) + ',0 ' + pts2.split(' ').join(' ') + ' 0,0', fill: BP.fill, stroke: c, 'stroke-width': lw * 2.2, 'stroke-linejoin': 'round' }));
+    (p.feats || []).forEach(function (f) { var cs = Math.cos(f.c * Math.PI / 180), da = (lw * 4) + ' ' + (lw * 3);
+      if (f.ax) svg.appendChild(S('rect', { x: f.z - f.depth, y: -(f.bcd / 2 * cs) - f.d / 2, width: f.depth, height: f.d, fill: 'none', stroke: c, 'stroke-width': lw * 1.2, 'stroke-dasharray': da }));
+      else if (Math.abs(cs) > 0.7) svg.appendChild(S('rect', { x: f.z - f.d / 2, y: cs > 0 ? -f.dia / 2 : f.dia / 2 - f.depth, width: f.d, height: f.depth, fill: 'none', stroke: c, 'stroke-width': lw * 1.2, 'stroke-dasharray': da }));
+      else svg.appendChild(S('circle', { cx: f.z, cy: 0, r: f.d / 2, fill: 'none', stroke: c, 'stroke-width': lw * 2 })); });
     if (thumb) return svg;
     var fs = L / 18;
     function txt(x, y, t, anchor) { svg.appendChild(S('text', { x: x, y: y, 'font-size': fs, fill: c, 'text-anchor': anchor || 'middle', 'font-family': 'ui-monospace,monospace', 'font-weight': 700 }, t)); }
@@ -2806,7 +2885,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     startDia: 'The diameter of the bar before this cut.', dia: 'The finished diameter on the print.', length: 'How long the turned diameter is, from the face toward the chuck.',
     zStart: 'Where the cut starts in Z. Z0 is the finished face of the part; toward the chuck is negative.', zEnd: 'Where the facing stops in Z.', z: 'The Z position of the edge or wall, measured from Z0 on the face.',
     doc: 'Depth of cut per side: how much comes off the radius each pass. The diameter shrinks by twice this.', finish: 'Material left on for the finish pass, so the last cut is light and clean.',
-    finishFeed: 'Feed for the finish pass. Slower than roughing for a smoother surface.', size: { mchamfer: 'Chamfer size: how wide the 45\u00b0 edge break is, on the print as C‹0.5› or ‹0.5› x 45\u00b0. Run the chamfer as the last cut and the part comes off the machine with no sharp edges and no burrs, so you are not filing every edge by hand.', def: 'Chamfer size: how far the 45\u00b0 edge break goes.' }, tipOff: 'Tip offset: how far the point of the chamfer tool goes BELOW the bottom of the chamfer. The very tip of a chamfer mill is weak and cuts badly, so you push it down a little (‹0.3› to ‹1› mm) and cut with the side of the cone instead. The control adds it to the chamfer size for the depth and runs the tool that far off the wall.', width: 'How wide the groove is on the print.', minor: 'The diameter at the bottom of the thread V. The print or a thread chart gives it. Major diameter minus root diameter, divided by 2, is how deep the thread is per side.', toolWidth: 'How wide the grooving insert is. It must not be wider than the groove.', stockDia: 'The bar diameter you start with.'
+    finishFeed: 'Feed for the finish pass. Slower than roughing for a smoother surface.', size: { mchamfer: 'Chamfer size: how wide the 45\u00b0 edge break is, on the print as C‹0.5› or ‹0.5› x 45\u00b0. Run the chamfer as the last cut and the part comes off the machine with no sharp edges and no burrs, so you are not filing every edge by hand.', def: 'Chamfer size: how far the 45\u00b0 edge break goes.' }, tipOff: 'Tip offset: how far the point of the chamfer tool goes BELOW the bottom of the chamfer. The very tip of a chamfer mill is weak and cuts badly, so you push it down a little (‹0.3› to ‹1› mm) and cut with the side of the cone instead. The control adds it to the chamfer size for the depth and runs the tool that far off the wall.', width: 'How wide the groove is on the print.', c: 'The spindle angle for the first hole, in degrees. With the C-axis on, the spindle stops turning and holds the part at this angle like an indexer. The other holes are spaced evenly from it.', bcd: 'Bolt circle diameter: the circle the hole centers sit on. On a lathe X is a diameter, so the drill goes to X = this number.', minor: 'The diameter at the bottom of the thread V. The print or a thread chart gives it. Major diameter minus root diameter, divided by 2, is how deep the thread is per side.', toolWidth: 'How wide the grooving insert is. It must not be wider than the groove.', stockDia: 'The bar diameter you start with.'
   };
   function fexpText(k, type, mode) { var e = FEXP[k]; if (!e) return null; if (typeof e === 'string') return e; return e[type] || e[mode] || e.def || null; }
   var ANIM_KEYS = { tipOff: 1, size: 1, safez: 1, depthPerPass: 1, depth: 1, stepover: 1, x0: 1, y0: 1, rpm: 1, feed: 1, peck: 1, cycle: 1, zTop: 1, doc: 1, xlen: 1, ylen: 1, side: 1, cx: 1, cy: 1 };
@@ -3562,6 +3641,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     function rAt(z) { if (ls) { var ii = Math.round((ls.z0 - z) / ls.dz); return ii >= 0 && ii < ls.n ? ls.Rz[ii] : 0; } return rAtP(z); }
     function rAtP(z) { var r = 0; for (var i = 0; i < prof.length - 1; i++) { var a = prof[i], b = prof[i + 1]; if ((z <= a[0] && z >= b[0]) || (z >= a[0] && z <= b[0])) { var t = b[0] === a[0] ? 0 : (z - a[0]) / (b[0] - a[0]); r = Math.max(r, a[1] + (b[1] - a[1]) * t); } } return r; }
     for (var px = 0; px < L * sc; px++) { var z = -px / sc, r = rAt(z) * sc; if (r <= 0) continue; var gr = g.createLinearGradient(0, cy - r, 0, cy + r); gr.addColorStop(0, '#7f8a96'); gr.addColorStop(0.3, '#eef3f7'); gr.addColorStop(0.55, '#b8c2cc'); gr.addColorStop(1, '#5d6772'); g.fillStyle = gr; g.fillRect(cx - px - 1, cy - r, 2, 2 * r); }
+    drawFeats(g, function (z) { return cx + z * sc; }, function (r) { return cy - r * sc; }, sc, ls ? ls.feats : p.feats);
     var r0 = rAt(-0.01) * sc; g.fillStyle = '#d6dee6'; g.beginPath(); g.ellipse(cx, cy, Math.max(1, r0 * 0.25), r0, 0, 0, 7); g.fill();
     g.fillStyle = '#3a3226'; g.fillRect(cx - L * sc - 30, cy - R * sc * 1.2, 30, R * sc * 2.4); g.fillStyle = '#93b2c9'; g.font = '11px ui-monospace,monospace'; g.fillText('CHUCK', cx - L * sc - 30, cy - R * sc * 1.2 - 6);
   }
@@ -3758,7 +3838,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     if (!(rpm > 0)) errs.push('Spindle RPM is missing.'); else if (rpm > (lathe ? 4000 : 24000)) errs.push('RPM is over what this machine can do (' + (lathe ? 4000 : 24000) + ' max).');
     if (!(feed > 0)) errs.push('Feed is missing.');
     if (t) {
-      var okType = { face: ['face mill', 'end mill'], profile: ['end mill'], pocket: ['end mill'], drill: HOLE_TOOLS, bolt: HOLE_TOOLS, mchamfer: ['chamfer mill'], lface: ['turning'], turn: ['turning'], chamfer: ['turning'], groove: ['grooving'], thread: ['threading'], lprofile: ['turning', 'profiling'] }[s.type];
+      var okType = { face: ['face mill', 'end mill'], profile: ['end mill'], pocket: ['end mill'], drill: HOLE_TOOLS, bolt: HOLE_TOOLS, mchamfer: ['chamfer mill'], lface: ['turning'], turn: ['turning'], chamfer: ['turning'], groove: ['grooving'], thread: ['threading'], knurl: ['knurling'], xdrill: ['live drill'], fdrill: ['live drill'], lprofile: ['turning', 'profiling'] }[s.type];
       if (okType && okType.indexOf(t.type) < 0) errs.push('T' + t.t + ' is a ' + t.type + '. This unit needs a ' + okType.join(' or ') + '.');
       else if (s.type === 'lprofile' && t.type === 'turning' && s.ref && Number(s.ref.tool) !== t.t && toolOf(s.ref.tool) && toolOf(s.ref.tool).type === 'profiling') errs.push('T' + t.t + ' is the CNMG. On this shape it cannot reach in behind the ball or the shoulders, the back of the insert would rub. Use T' + s.ref.tool + ', the 35\u00b0 V profile tool.');
     }
@@ -3808,7 +3888,19 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     }
     if (lathe && t) {
       var doc = num(u.doc, NaN);
-      if (s.type === 'thread') {
+      if (s.type === 'xdrill' || s.type === 'fdrill') {
+        var wantAx = s.type === 'fdrill' ? 'z' : 'x';
+        if (t.axis && t.axis !== wantAx) errs.push('T' + t.t + ' points the wrong way. ' + (wantAx === 'x' ? 'A cross hole needs the RADIAL live drill, the one that points at the centerline.' : 'Holes in a face need the AXIAL live drill, the one that points at the chuck.'));
+        if (feed > 0 && feed < 10) errs.push('Live tools feed in ' + (U.inch ? 'inches' : 'mm') + ' per MINUTE, not per rev. The main spindle is stopped, so there is no rev to count.');
+        else if (feed > 250) warns.push('That is a fast feed for a small drill.');
+        if (rpm > 0 && rpm < 800) warns.push('That is slow for a small drill in aluminum. 2000 to 3000 RPM is normal for a live tool.');
+        if (!(num(u.holes, 0) >= 1)) errs.push('Number of holes is missing.');
+        if (!(num(u.depth, 0) > 0)) errs.push('Hole depth is missing.');
+      } else if (s.type === 'knurl') {
+        if (rpm > 500) errs.push('Too fast for knurling. The wheels have to roll the pattern in, not skid. 150 to 400 RPM.');
+        if (!(num(u.depth, 0) > 0)) errs.push('Press depth is missing.'); else if (num(u.depth, 0) > 0.6) errs.push(T('That is a lot of press. Around ‹0.3› per side forms a full diamond on a pattern this size.'));
+        if (feed > 0.5) errs.push('Feed is per revolution on the lathe.');
+      } else if (s.type === 'thread') {
         var tmaj = num(u.dia, NaN), tmin = num(u.minor, NaN), tzs = num(u.zStart, NaN), tdoc = num(u.doc, NaN);
         if (tmin >= tmaj) errs.push('The root diameter has to be smaller than the major diameter.');
         if (feed > 0 && tzs < feed * 2 - 1e-6) errs.push('Start the thread at least 2 pitches in front of the part (Z ' + Lu(feed * 2) + ' or more). The slide needs that room to get in step with the spindle.');
@@ -3851,7 +3943,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
         case 'bolt': return { type: 'bolt', tool: t.t, cycle: u.cycle, cx: n('cx', 0), cy: n('cy', 0), bcd: n('bcd', 10), holes: Math.max(1, Math.round(n('holes', 1))), startAngle: n('startAngle', 0), zTop: 0, depth: n('depth', 0), peck: n('peck', 0), dwell: n('dwell', 0), feed: n('feed', 100), rpm: n('rpm', 2000) };
         case 'profile': return profileUnit(u, t);
         case 'mchamfer': var csz = n('size', 0.5), ctp = n('tipOff', 0.5), cu = profileUnit(Object.assign({}, u, { depth: String(csz + ctp), depthPerPass: String(csz + ctp) }), { t: t.t, dia: 2 * ctp }); cu.cone = true; cu.bodyDia = t.dia || 10; cu.chamfer = csz; cu.lead = ctp + 1.5; return cu;
-        default: return Object.assign({}, u, { tool: t.t });
+        default: return Object.assign({}, u, { tool: t.t, toolDia: t.dia });
       }
     });
   }
@@ -3960,13 +4052,13 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     var p = ST.proj, L = p.stock.stick, R0 = p.stock.dia / 2, dz = 0.05, z0 = 2, n = Math.ceil((L + z0) / dz);
     var Rz = new Float32Array(n); for (var i = 0; i < n; i++) { var z = z0 - i * dz; Rz[i] = z > p.stock.top ? 0 : R0; }
     function idx(z) { return Math.round((z0 - z) / dz); }
-    var segs = [], time = 0, crash = null, lastU = -2, tc = 0;
+    var segs = [], time = 0, crash = null, lastU = -2, tc = 0, feats = [];
     prog.moves.forEach(function (m) {
       var u = prog.units[m.u] || {}, t = toolOf(u.tool) || {}, w = (u.type === 'groove' || u.type === 'partoff') ? num(u.toolWidth, t.width || 3) : 0;
       if (m.u !== lastU) { tc++; lastU = m.u; }
       var a = m.pts[0], b = m.pts[1], len = Math.hypot((b.x - a.x) / 2, b.z - a.z);
       var tm = m.type === 'rapid' ? len / 6000 : len / Math.max(1e-3, m.f * m.rpm);
-      segs.push({ a: a, b: b, type: m.type, w: w, face: u.type === 'lface', th: u.type === 'thread' ? Math.max(0.1, num(u.feed, 1.5)) : 0, zs: num(u.zStart, 0), len: len, u: m.u, tm: tm });
+      segs.push({ a: a, b: b, type: m.type, w: w, face: u.type === 'lface', th: u.type === 'thread' ? Math.max(0.1, num(u.feed, 1.5)) : u.type === 'knurl' ? 1 : 0, ths: u.type === 'knurl' ? 2 * Math.max(0.05, num(u.depth, 0.3)) : 1.732, live: m.live, feat: m.feat, zs: num(u.zStart, 0), len: len, u: m.u, tm: tm });
       time += tm;
     });
     time += tc * 6 / 60;
@@ -3974,14 +4066,15 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       var nn = Math.max(1, Math.ceil(s.len / (dz * 0.8)));
       for (var k = 0; k <= nn; k++) {
         var t = k / nn, x = s.a.x + (s.b.x - s.a.x) * t, z = s.a.z + (s.b.z - s.a.z) * t, r = Math.max(0, x / 2);
+        if (s.live) { var ft = s.feat; if (k === nn && ft && !ft.on && Math.abs(s.b.x - ft.ex) < 1e-6 && Math.abs(s.b.z - ft.ez) < 1e-6) { ft.on = 1; feats.push(ft); } continue; }
         if (s.type === 'rapid') { var ii = idx(z); if (!crash && ii >= 0 && ii < n && r < Rz[ii] - 0.05) crash = { x: x, z: z, u: s.u }; continue; }
-        if (s.th > 0) { if (Math.abs(s.b.x - s.a.x) < 1e-6) { var ph = (((s.zs - z) % s.th) + s.th) % s.th, dd = Math.min(ph, s.th - ph), rr = r + dd * 1.732, qt = idx(z); if (qt >= 0 && qt < n && Rz[qt] > rr) Rz[qt] = rr; } }
+        if (s.th > 0) { if (Math.abs(s.b.x - s.a.x) < 1e-6) { var ph = (((s.zs - z) % s.th) + s.th) % s.th, dd = Math.min(ph, s.th - ph), rr = r + dd * s.ths, qt = idx(z); if (qt >= 0 && qt < n && Rz[qt] > rr) Rz[qt] = rr; } }
         else if (s.face) { for (var q = idx(z); q >= 0; q--) if (Rz[q] > r) Rz[q] = r; }
         else if (s.w > 0) { for (var q2 = idx(z + s.w); q2 <= idx(z); q2++) if (q2 >= 0 && q2 < n && Rz[q2] > r) Rz[q2] = r; }
         else { var nw = Math.abs(s.b.x - s.a.x) < 1e-6 ? 0.1 : 0; for (var q3 = idx(z + nw); q3 <= idx(z - nw); q3++) if (q3 >= 0 && q3 < n && Rz[q3] > r) Rz[q3] = r; }
       }
     }
-    return { L: L, R0: R0, z0: z0, dz: dz, n: n, Rz: Rz, segs: segs, time: time, run: runSeg, get crash() { return crash; } };
+    return { L: L, R0: R0, z0: z0, dz: dz, n: n, Rz: Rz, feats: feats, segs: segs, time: time, run: runSeg, get crash() { return crash; } };
   }
   function gradeLathe(ls) {
     var p = ST.proj, good = 0, total = 0, gouge = 0, left = 0, tol = 0.04;
@@ -4087,6 +4180,16 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     if (tool) { var tx = PX(tool.x - Dd.x + (Dd.x)), ty = PY(tool.y); g2.strokeStyle = tool.rapid ? '#5f8bb0' : '#9be7ff'; g2.lineWidth = 2; g2.beginPath(); g2.arc(tx, ty, Math.max(3, tool.r * sc), 0, 7); g2.stroke(); g2.fillStyle = 'rgba(255,210,63,.25)'; g2.fill(); }
     var cr = ST.sim && ST.sim.crashAt; if (cr) { var cx = PX(cr.x), cy = PY(cr.y); g2.strokeStyle = '#ff3b3b'; g2.lineWidth = 3; g2.beginPath(); g2.moveTo(cx - 12, cy - 12); g2.lineTo(cx + 12, cy + 12); g2.moveTo(cx + 12, cy - 12); g2.lineTo(cx - 12, cy + 12); g2.stroke(); }
   }
+  // live-tool holes: drawn over the turned shape. X(z) and Y(r) map part coordinates to the canvas.
+  function drawFeats(g, X, Y, sc, feats) {
+    (feats || []).forEach(function (f) {
+      var cs = Math.cos(f.c * Math.PI / 180); g.save(); g.fillStyle = 'rgba(16,22,30,.72)'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1;
+      if (f.ax) { var y = f.bcd / 2 * cs; g.setLineDash([4, 3]); g.fillStyle = 'rgba(16,22,30,.38)'; g.fillRect(X(f.z - f.depth), Y(y + f.d / 2), f.depth * sc, f.d * sc); g.strokeRect(X(f.z - f.depth), Y(y + f.d / 2), f.depth * sc, f.d * sc); }
+      else if (Math.abs(cs) > 0.7) { var sg = cs > 0 ? 1 : -1, ya = Y(sg * f.dia / 2), yb = Y(sg * (f.dia / 2 - f.depth)); g.setLineDash([4, 3]); g.fillStyle = 'rgba(16,22,30,.38)'; g.fillRect(X(f.z - f.d / 2), Math.min(ya, yb), f.d * sc, Math.abs(yb - ya)); g.strokeRect(X(f.z - f.d / 2), Math.min(ya, yb), f.d * sc, Math.abs(yb - ya)); }
+      else { g.beginPath(); g.arc(X(f.z), Y(0), f.d / 2 * sc, 0, 7); g.fill(); g.stroke(); }
+      g.restore();
+    });
+  }
   function drawLathe(w, h, tool) {
     var p = ST.proj, L = p.stock.stick, R0 = p.stock.dia / 2, chuck = 14, sc = Math.min((w - 80) / (L + chuck + 12), (h - 60) / (R0 * 2 + 16)), cx = w - 40 - 8 * sc, cy = h / 2;
     function X(z) { return cx + z * sc; } function Yr(r) { return cy - r * sc; }
@@ -4099,6 +4202,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     else { g2.rect(X(-L), Yr(R0), (L + p.stock.top) * sc, R0 * 2 * sc); }
     g2.closePath(); var gr = g2.createLinearGradient(0, Yr(R0), 0, Yr(-R0)); gr.addColorStop(0, '#9aa3ad'); gr.addColorStop(0.35, '#e6ebf0'); gr.addColorStop(1, '#6f7884'); g2.fillStyle = gr; g2.fill();
     g2.strokeStyle = 'rgba(0,0,0,.35)'; g2.lineWidth = 1; g2.stroke();
+    if (ls) drawFeats(g2, X, Yr, sc, ls.feats);
     g2.setLineDash([10, 4, 2, 4]); g2.strokeStyle = '#c1121f'; g2.beginPath(); g2.moveTo(X(-L - chuck), cy); g2.lineTo(w - 10, cy); g2.stroke(); g2.setLineDash([]);
     g2.fillStyle = '#3fd0ff'; g2.font = '11px ui-monospace,monospace'; g2.fillText('Z0', X(0) - 6, Yr(R0 + 6));
     if (tool) { var tx = X(tool.z), ty = Yr(Math.max(0, tool.x / 2)); g2.fillStyle = tool.rapid ? '#5f8bb0' : '#9be7ff'; g2.beginPath();
@@ -4292,6 +4396,23 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
           head([['FIG', 4], ['PTN', 6], ['SPT-X', 10], ['SPT-Z', 10], ['FPT-X', 10], ['FPT-Z', 10], ['WID', 8]]);
           row([['1', 4], ['SQR', 6], [nv(u.startDia), 10, E(i, setL('startDia'))], [zf(front), 10], [nv(u.dia), 10, E(i, setL('dia'))], [zf(u.z), 10, E(i, setZ('z'))], [nv(u.width), 8, E(i, setL('width'))]]);
           out.push('<span class="cn">(SPT-Z is the front wall, FPT-Z is the chuck-side wall; WID is the groove width)</span>');
+        } else if (s0.type === 'knurl') {
+          head([['UNo.', 6], ['UNIT', 8], ['PART', 6]]);
+          row([[String(un++), 6], ['KNURL', 8], ['OUT', 6]]);
+          head(lhead);
+          row([['F 1', 6], ['KNURL', 10], ['A', 6], [tn, 4], ['0', 5], [nv(u.depth), 9, E(i, setL('depth'))], [lcs(u.rpm, u.dia), 7, E(i, setLCS('dia'))], [fv(u.feed), 8, E(i, setF('feed'))]], 'cy');
+          head([['FIG', 4], ['SPT-X', 10], ['SPT-Z', 10], ['FPT-X', 10], ['FPT-Z', 10]]);
+          row([['1', 4], [nv(u.dia), 10, E(i, setL('dia'))], [zf(u.zStart), 10, E(i, setZ('zStart'))], [nv(u.dia), 10], [zf(u.z), 10, E(i, setZ('z'))]]);
+          out.push('<span class="cn">(a Mazak has no knurl unit of its own. In the shop this is a manual program unit or a few EIA lines)</span>');
+        } else if (s0.type === 'xdrill' || s0.type === 'fdrill') {
+          var axd = s0.type === 'fdrill';
+          head([['UNo.', 6], ['UNIT', 8], ['MODE', 6], ['POS-C', 8], ['NUM.', 6]]);
+          row([[String(un++), 6], ['MDR', 8], [axd ? 'ZC' : 'XC', 6], [String(num0(u.c)), 8], [String(num0(u.holes)), 6]]);
+          head([['SNo.', 6], ['TOOL', 10], ['NOM-\u00d8', 7], ['No.', 4], ['HOLE-DEP', 10], ['RPM', 7], ['FR/MIN', 8]]);
+          row([['1', 6], ['DRILL', 10], [nv((toolOf(u.tool) || {}).dia), 7], [tn, 4], [nv(u.depth), 10, E(i, setL('depth'))], [String(num0(u.rpm)), 7], [nv(u.feed), 8, E(i, setL('feed'))]], 'cy');
+          head([['FIG', 4], ['PTN', 6], [axd ? 'SPT-R' : 'SPT-X', 10], ['SPT-Z', 10], ['ANG', 8]]);
+          row([['1', 4], [num0(u.holes) > 1 ? 'ARC' : 'PT', 6], [nv(axd ? num0(u.bcd) / 2 : u.startDia), 10], [zf(axd ? u.zStart : u.z), 10], [String(num0(u.c)), 8]]);
+          out.push('<span class="cn">(MDR is the milling drill unit. The main spindle is clamped as the C-axis and the live tool does the turning. Feed is per minute)</span>');
         } else if (s0.type === 'thread') {
           var thh = (num0(u.dia) - num0(u.minor)) / 2;
           head([['UNo.', 6], ['UNIT', 8], ['PART', 6], ['LEAD', 9], ['ANG', 6], ['MULTI', 6], ['HGT', 9]]);
@@ -4558,7 +4679,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     ['Work offsets (G54)', 'The machine knows where its own home is, but not where your part is. The work offset tells it. You find the part with an edge finder or probe (touching the left and right sides, front and back), and touch off the top for Z. The machine shows those positions in machine coordinates. Put work zero in the center: center X = (left + right) / 2, center Y = (front + back) / 2. Z0 is the top of the finished part, so if there is stock to face off, Z0 is that much below the raw top you touched.'],
     ['Coordinates and negative numbers', 'From work zero: right is +X, left is \u2212X, away from you is +Y, toward you is \u2212Y, up is +Z, down into the part is \u2212Z. With zero in the center, a symmetric part mirrors: a hole ‹20› to the left is X\u2212‹20›, ‹20› to the right is X‹20›. A centered ‹50› mm square runs from \u2212‹25› to ‹25›, so its lower-left corner is X\u2212‹25› Y\u2212‹25›. Depths are entered as positive numbers; the app makes them \u2212Z for you.'],
     ['Mill units', 'FACE MILL: flattens the top. Cover the whole block. PROFILE: cuts around a shape. OUTSIDE leaves the shape standing (a boss), INSIDE cuts a hole the shape of the outline. The app offsets the tool by its radius for you. POCKET: clears out a rectangle, placed by its lower-left corner. DRILL: drills holes at the X Y spots you list. BOLT CIRCLE: evenly spaced holes around a center. G81 is a straight drill, G83 pecks in and out to clear chips, G73 breaks chips with small retracts.'],
-    ['Lathe units', 'On a lathe, X is the DIAMETER and Z0 is the finished front face; \u2212Z goes toward the chuck. FACE squares the end. OD TURN takes a diameter down over a length, with a finish pass. CHAMFER breaks an edge at 45\u00b0. GROOVE plunges a groove with a grooving tool. PROFILE TURN follows any shape you describe point by point, roughing first and then one finish pass. Lathe feeds are per revolution (mm/rev or in/rev).'],
+    ['Lathe units', 'On a lathe, X is the DIAMETER and Z0 is the finished front face; \u2212Z goes toward the chuck. FACE squares the end. THREAD cuts a thread in several passes with the slide geared to the spindle. KNURL rolls a grip pattern in at low speed. CROSS DRILL and FACE DRILL are live tool units: the spindle stops and holds a C angle while a powered drill in the turret cuts. OD TURN takes a diameter down over a length, with a finish pass. CHAMFER breaks an edge at 45\u00b0. GROOVE plunges a groove with a grooving tool. PROFILE TURN follows any shape you describe point by point, roughing first and then one finish pass. Lathe feeds are per revolution (mm/rev or in/rev).'],
     ['Speeds, feeds and depth of cut', 'Mill, aluminum: small end mills like 8000 to 12000 RPM. Keep depth per pass at or under the cutter diameter, and about half the diameter in a pocket. Face mill stepover about 60 to 70% of the cutter. Drills: peck (G83) when the hole is deeper than about 3 times the drill diameter. Lathe: roughing ‹0.2› to ‹0.3› mm/rev and ‹1› to ‹1.5› mm per side; finishing about ‹0.1› mm/rev; grooving light, ‹0.05› to ‹0.08› mm/rev.'],
     ['Staying out of trouble', 'Crashes happen when the tool rapids into material, or hits the vise. The block only sticks out of the vise so far, so you can\u2019t cut deeper than that near the edges. A wrong work offset moves every cut. Too deep a pass snaps tools. On a real machine, always prove out a new program with single block, the feed override turned down, and your hand near feed hold.'],
     ['Saw-cut stock', 'Raw stock is never exact. With zero in the center, any extra splits evenly on both sides, so the part comes out centered and the edges you see are clean. If there is extra on top, don\u2019t hog it: take more passes at the same speed and feed.'],
