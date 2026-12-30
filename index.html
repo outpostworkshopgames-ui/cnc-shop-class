@@ -1603,6 +1603,10 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     var ref = { tool: 3, stockDia: 25, startZ: 0, startDia: 0, doc: 1.2, finish: 0.2, rpm: 1800, feed: 0.22, finishFeed: 0.08,
       segs: [{ type: 'arc', z: -10.8, d: 7.2, r: 6, bulge: 'out' }, { type: 'line', z: -11.5, d: 7.2 }, { type: 'line', z: -11.5, d: 15 }, { type: 'line', z: -13.5, d: 15 },
         { type: 'line', z: -13.5, d: 10 }, { type: 'arc', z: -27, d: 17, r: 18, bulge: 'in' }, { type: 'line', z: -29, d: 20 }, { type: 'line', z: -33, d: 20 }, { type: 'line', z: -34, d: 22 }, { type: 'line', z: -37, d: 22 }] };
+    // Split the way a Mazak lathe hand would run it: the CNMG takes everything it can reach (straight lines and steps or tapers going out, never in), then the V tool goes in where the CNMG could not.
+    var refRough = { tool: 1, stockDia: 25, startZ: 0, startDia: 12.6, doc: 1.5, finish: 0.2, rpm: 1500, feed: 0.25, finishFeed: 0.1,
+      segs: [{ type: 'line', z: -11.5, d: 12.6 }, { type: 'line', z: -11.5, d: 15 }, { type: 'line', z: -23, d: 15 }, { type: 'line', z: -27, d: 17 }, { type: 'line', z: -29, d: 20 }, { type: 'line', z: -33, d: 20 }, { type: 'line', z: -34, d: 22 }, { type: 'line', z: -37, d: 22 }] };
+    var refV = { tool: 3, stockDia: 17, startZ: 0, startDia: 0, doc: 1.2, finish: 0.2, rpm: 1800, feed: 0.18, finishFeed: 0.08, segs: ref.segs.slice(0, 6) };
     var pts = null; function PP() { return pts || (pts = LATHE.profilePts(ref)); }
     P.push({
       id: 'l-pawn', mode: 'lathe', name: 'Chess Pawn', level: 4,
@@ -1617,10 +1621,14 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
       steps: [
         { title: 'Face the end', type: 'lface', text: 'Face from Z start ‹0.5› to Z0, start diameter ‹25›, T1 turning tool.', why: 'Face first, every time. On a pawn, Z0 is the top of the ball.',
           ref: { tool: 1, zStart: 0.5, zEnd: 0, doc: 0.5, startDia: 25, rpm: 1500, feed: 0.15 }, keys: [['zStart', 0.01], ['zEnd', 0.01], ['startDia', 0.01]] },
-        { title: 'Profile turn the pawn', type: 'lprofile',
-          text: 'A profile unit follows a shape you describe point by point, starting at Z0 on the center (diameter ‹0›) and working toward the chuck. Each row is where that segment ends. The ball is an R‹6› arc that bulges out and ends at Z-‹10.8›, Ø‹7.2›. The body is an R‹18› arc that curves in. Use Show me the first time and follow along on the print. Pick T3, the 35\u00b0 V profile tool, for this one. The CNMG on T1 is too wide to reach in behind the ball and the collar.',
-          why: 'The app roughs the shape in flat passes first, leaving ‹0.2› mm, then makes one finish pass that follows the outline. That is how a real canned roughing cycle like G71 works. On a real lathe, a square wall that faces the chuck, like the one behind the collar, gets cleaned up with a back-facing tool. A front-facing V insert gets close but cannot leave it dead square.',
-          ref: ref, keys: [['startZ', 0.01], ['startDia', 0.01], ['segs', 0.01]] }
+        { title: 'Rough with the CNMG', type: 'lprofile',
+          text: 'On a real lathe you would not run this whole shape with one tool. First unit: T1, the CNMG, takes everything it can reach. That means straight lines and steps or tapers going OUT toward the chuck, never in. Start at Z0 on diameter ‹12.6›, which leaves ‹0.3› a side on the ball. Run that diameter back to the collar at Z-‹11.5›, step out to Ø‹15›, carry Ø‹15› past the collar to Z-‹23›, taper out to Ø‹17› at Z-‹27›, then finish the base: Ø‹20› at Z-‹29›, straight to Z-‹33›, chamfer out to Ø‹22› at Z-‹34› and run to Z-‹37›.',
+          why: 'The CNMG is the strong insert, so it does the heavy roughing and finishes the collar and the base while it is there. It cannot cut going in toward the center behind a shoulder, the back of the insert would rub. So it leaves the ball, the neck and the hollow of the body for the next tool.',
+          ref: refRough, keys: [['startZ', 0.01], ['startDia', 0.01], ['segs', 0.01]] },
+        { title: 'Finish the ball and body with the V tool', type: 'lprofile',
+          text: 'Second unit: T3, the 35\u00b0 V profile tool, goes in where the CNMG could not. Start at Z0 on the center (diameter ‹0›). The ball is an R‹6› arc that bulges out and ends at Z-‹10.8›, Ø‹7.2›. Run the neck to Z-‹11.5›, step out to Ø‹15›, cross the collar to Z-‹13.5›, drop in to Ø‹10› behind it, then the body is an R‹18› arc that curves in and ends at Z-‹27›, Ø‹17›. Stock diameter for this unit is ‹17›, because the CNMG already took the rest. Use Show me the first time and follow along on the print.',
+          why: 'The V insert is narrow enough to reach in behind the ball and behind the collar. It roughs what is left there in light passes, then makes one finish pass along the outline. On a real lathe, the square wall behind the collar, the one that faces the chuck, gets cleaned up with a groover or a back-facing tool and blended in. A front-facing V insert gets close but cannot leave it dead square. This trainer does not have that unit yet.',
+          ref: refV, keys: [['startZ', 0.01], ['startDia', 0.01], ['segs', 0.01]] }
       ]
     });
   })();
