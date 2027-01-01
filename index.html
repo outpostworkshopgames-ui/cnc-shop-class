@@ -2950,7 +2950,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
         svg.appendChild(S('line', { x1: d.a, y1: y, x2: d.b, y2: y, stroke: c, 'stroke-width': lw, 'marker-start': 'url(#ar)', 'marker-end': 'url(#ar)' })); txt((d.a + d.b) / 2, y - fs * 0.25, dimT(d.t)); }
     });
     txt(0, -R - pad * 0.95, 'Z0', 'middle');
-    p.drawing.notes.forEach(function (n, i) { txt(-L / 2, R + pad * 1.75 + i * fs * 1.2, T(n)); });
+    p.drawing.notes.forEach(function (n, i) { var nt = T(n); if (U.inch && p.stock && p.stock.dia && /STOCK \u00d8/.test(n) && Math.abs(p.stock.dia / 25.4 - Math.round(p.stock.dia / 25.4 * 8) / 8) > 0.002) nt += ' (' + String(p.stock.dia) + ' MM BAR)'; txt(-L / 2, R + pad * 1.75 + i * fs * 1.2, nt); });
     return svg;
   }
 
@@ -3926,7 +3926,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
         if (Math.abs(xv - refv) > refv * k[2]) errs.push(TL(lab) + ' ' + toDisp(key, xv) + ' is ' + (xv > refv ? 'too high' : 'too low') + ' for ' + window.OSC_FIGS.MATS[p.mat].full + '. Aim for about ' + (key === 'feed' && U.inch ? trimN(refv / 25.4, 1) : refv) + '.'); return; }
       if (typeof refv === 'string') { if (v !== refv) errs.push(lab + ' should be ' + refv.toUpperCase() + '.'); return; }
       var x = num(v, NaN); if (!isFinite(x)) { errs.push(lab + ' is empty.'); return; }
-      if (Math.abs(x - refv) > tol + UT() + 1e-9) errs.push(TL(lab) + ' doesn\u2019t match the print (you have ' + toDisp(key, x) + ').');
+      if (Math.abs(x - refv) > tol + UT() + 1e-9) errs.push(TL(lab) + ' doesn\u2019t match the print (you have ' + toDisp(key, x) + ').' + (s.ref && p.stock && p.stock.dia && (key === 'stockDia' || (key === 'startDia' && s.ref.startDia === p.stock.dia)) ? ' The print calls for \u00d8' + (U.inch ? trimN(refv / 25.4, 3) + ' here. This part is drawn around ' + String(p.stock.dia) + ' mm bar, so it is not a round inch size.' : String(refv) + ' stock.') : ''));
     });
     s.keys.forEach(function (k) { if (keyBad(s, u, k)) badK.push(k[0]); });
     if (s.cover) {
