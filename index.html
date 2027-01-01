@@ -1868,6 +1868,165 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
   function sqEdges(half) { return function (x, y) { return Math.min(Math.abs(Math.abs(x) - half), Math.abs(Math.abs(y) - half)); }; }
   var FACE_WHY = 'Facing gives you a clean surface to measure every other depth from. Keep the stepover around 60 to 70 percent of the cutter so the passes overlap.';
 
+  // ---------------- LATHE, Standard (inch) versions: real inch bar and round inch numbers, not the metric part converted ----------------
+  (function () {
+    function I(v) { return v * IN; }
+    function m(v) { return '‹' + (Math.round(v * IN * 10000) / 10000) + '›'; }
+    function dt(v) { return String(Math.round(v * IN * 10000) / 10000); }
+    var LT = {
+      turn: { t: 1, name: 'CNMG turning tool', type: 'turning', dia: 0 },
+      groove: { t: 2, name: '1/8 (‹3.175›) groove tool', type: 'grooving', width: 0.125 * IN },
+      vprof: { t: 3, name: '35\u00b0 V profile tool', type: 'profiling', dia: 0 },
+      thread60: { t: 4, name: '60\u00b0 threading tool', type: 'threading', dia: 0 },
+      knurl: { t: 5, name: 'Diamond knurling tool', type: 'knurling', dia: 0 }
+    };
+    function ltwin(metricId, p) { p.unit = 'in'; p.twinOf = metricId; p.mode = 'lathe'; var mt = q(metricId); mt.twin = p.id; P.splice(P.indexOf(mt), 0, p); }
+    function face(sd, rpm, txt, why) { return { title: 'Face the end', type: 'lface', text: txt, why: why || 'Face first, every time.',
+      ref: { tool: 1, zStart: I(0.02), zEnd: 0, doc: I(0.02), startDia: I(sd), rpm: rpm, feed: I(0.006) }, keys: [['zStart', 0.01], ['zEnd', 0.01], ['startDia', 0.01]] }; }
+
+    // The Pin
+    ltwin('l-pin', {
+      id: 'l-pin-in', name: 'The Pin', level: 1,
+      blurb: 'Face the end and turn a 5/8 pin on 1 inch bar. Your first lathe part.',
+      stock: { dia: I(1), stick: I(1.75), top: I(0.02) },
+      tools: [LT.turn, LT.groove],
+      profile: [[0, I(0.3125)], [I(-1.25), I(0.3125)], [I(-1.25), I(0.5)], [I(-1.75), I(0.5)]],
+      drawing: { dims: [{ d: 'dia', z: I(-0.625), r: I(0.3125), t: 'Ø' + dt(0.625) }, { d: 'dia', z: I(-1.5), r: I(0.5), t: 'Ø' + dt(1) }, { d: 'len', a: 0, b: I(-1.25), t: dt(1.25) }], notes: ['STOCK Ø' + m(1) + ' (1 INCH BAR), ' + m(0.02) + ' ON THE FACE'] },
+      target: function (z) { return z > 0 ? 0 : z > I(-1.25) ? I(0.3125) : I(0.5); },
+      edges: function (z) { return Math.min(Math.abs(z), Math.abs(z + I(1.25))); },
+      steps: [
+        face(1, 1500, 'On a lathe, Z0 is the finished front face and X is the diameter. The bar sticks out ' + m(0.02) + ' past Z0, so face from Z start ' + m(0.02) + ' down to Z0. T1 turning tool, start diameter ' + m(1) + '.',
+          'Facing squares up the end and sets your Z0, exactly like facing the top on the mill. Feed on a lathe is per revolution: ' + m(0.004) + ' to ' + m(0.008) + ' mm/rev is a good facing feed.'),
+        { title: 'Turn the pin', type: 'turn', text: 'Turn from Ø' + m(1) + ' down to Ø' + m(0.625) + ' for a length of ' + m(1.25) + ', starting at Z0. Take ' + m(0.06) + ' per side per pass and leave ' + m(0.008) + ' for the finish pass.',
+          why: 'Depth of cut on a lathe is per side, so ' + m(0.06) + ' takes ' + m(0.12) + ' off the diameter each pass. The finish pass at a lighter feed gives you a clean, accurate diameter.',
+          ref: { tool: 1, startDia: I(1), dia: I(0.625), length: I(1.25), zStart: 0, doc: I(0.06), finish: I(0.008), rpm: 1800, feed: I(0.01), finishFeed: I(0.004) }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01], ['zStart', 0.01]] }
+      ]
+    });
+
+    // Step Shaft
+    ltwin('l-step', {
+      id: 'l-step-in', name: 'Step Shaft', level: 2,
+      blurb: 'Two diameters and a chamfer in one profile, the way you would program it on a Mazak.',
+      stock: { dia: I(1), stick: I(2.25), top: I(0.02) },
+      tools: [LT.turn, LT.groove],
+      profile: [[0, I(0.21)], [I(-0.04), I(0.25)], [I(-0.625), I(0.25)], [I(-0.625), I(0.375)], [I(-1.625), I(0.375)], [I(-1.625), I(0.5)], [I(-2.25), I(0.5)]],
+      drawing: { dims: [{ d: 'dia', z: I(-0.33), r: I(0.25), t: 'Ø' + dt(0.5) }, { d: 'dia', z: I(-1.15), r: I(0.375), t: 'Ø' + dt(0.75) }, { d: 'len', a: 0, b: I(-0.625), t: dt(0.625) }, { d: 'len', a: 0, b: I(-1.625), t: dt(1.625), lvl: 2 }], notes: [m(0.04) + ' x 45° CHAMFER ON THE Ø' + m(0.5) + ' END', 'STOCK Ø' + m(1) + ' (1 INCH BAR)'] },
+      target: function (z) { if (z > 0) return 0; if (z > I(-0.04)) return I(0.25) - (I(0.04) + z); if (z > I(-0.625)) return I(0.25); if (z > I(-1.625)) return I(0.375); return I(0.5); },
+      edges: function (z) { return Math.min(Math.abs(z), Math.abs(z + I(0.04)), Math.abs(z + I(0.625)), Math.abs(z + I(1.625))); },
+      steps: [
+        face(1, 1500, 'Face from Z start ' + m(0.02) + ' to Z0, start diameter ' + m(1) + ', T1 turning tool.'),
+        { title: 'Profile the shaft', type: 'lprofile',
+          text: 'On a Mazak you do not program each diameter as its own unit. One BAR OUT shape covers both steps and the chamfer, and the control works out the passes. Here that is a profile unit. Start at Z0, Ø' + m(0.42) + ', because the ' + m(0.04) + ' chamfer starts that far in from the Ø' + m(0.5) + '. Each row is where a line ends: Z−' + m(0.04) + ' Ø' + m(0.5) + ' is the chamfer, Z−' + m(0.625) + ' Ø' + m(0.5) + ' is the small diameter, Z−' + m(0.625) + ' Ø' + m(0.75) + ' is the shoulder, and Z−' + m(1.625) + ' Ø' + m(0.75) + ' is the big diameter.',
+          why: 'One shape gives one roughing cycle that clears both steps on its own, then one finish pass that follows the whole outline, chamfer and shoulder included. Fewer units, less air cutting, and one clean connected finish.',
+          ref: { tool: 1, stockDia: I(1), startZ: 0, startDia: I(0.42), doc: I(0.06), finish: I(0.008), rpm: 1800, feed: I(0.01), finishFeed: I(0.004),
+            segs: [{ type: 'line', z: I(-0.04), d: I(0.5) }, { type: 'line', z: I(-0.625), d: I(0.5) }, { type: 'line', z: I(-0.625), d: I(0.75) }, { type: 'line', z: I(-1.625), d: I(0.75) }] },
+          keys: [['startZ', 0.01], ['startDia', 0.01], ['segs', 0.01]] }
+      ]
+    });
+
+    // Grooved Pin
+    ltwin('l-groove', {
+      id: 'l-groove-in', name: 'Grooved Pin', level: 3,
+      blurb: 'Turn a pin on 3/4 bar, then cut an O-ring style groove with a 1/8 grooving tool.',
+      stock: { dia: I(0.75), stick: I(1.75), top: I(0.02) },
+      tools: [LT.turn, LT.groove],
+      profile: [[0, I(0.3125)], [I(-0.75), I(0.3125)], [I(-0.75), I(0.25)], [I(-0.95), I(0.25)], [I(-0.95), I(0.3125)], [I(-1.375), I(0.3125)], [I(-1.375), I(0.375)], [I(-1.75), I(0.375)]],
+      drawing: { dims: [{ d: 'dia', z: I(-0.375), r: I(0.3125), t: 'Ø' + dt(0.625) }, { d: 'dia', z: I(-0.85), r: I(0.25), t: 'Ø' + dt(0.5) }, { d: 'len', a: 0, b: I(-0.75), t: dt(0.75) }, { d: 'len', a: I(-0.75), b: I(-0.95), t: dt(0.2), lvl: 1 }, { d: 'len', a: 0, b: I(-1.375), t: dt(1.375), lvl: 2 }], notes: ['GROOVE ' + m(0.2) + ' WIDE x Ø' + m(0.5), 'STOCK Ø' + m(0.75) + ' (3/4 BAR)'] },
+      target: function (z) { if (z > 0) return 0; if (z > I(-0.75)) return I(0.3125); if (z > I(-0.95)) return I(0.25); if (z > I(-1.375)) return I(0.3125); return I(0.375); },
+      edges: function (z) { return Math.min(Math.abs(z), Math.abs(z + I(0.75)), Math.abs(z + I(0.95)), Math.abs(z + I(1.375))); },
+      steps: [
+        face(0.75, 1600, 'Face from Z start ' + m(0.02) + ' to Z0, start diameter ' + m(0.75) + '.'),
+        { title: 'Turn the pin diameter', type: 'turn', text: 'Turn from Ø' + m(0.75) + ' to Ø' + m(0.625) + ', ' + m(1.375) + ' long from Z0.', why: 'Turn the diameter before you groove it, so the groove walls come out clean.',
+          ref: { tool: 1, startDia: I(0.75), dia: I(0.625), length: I(1.375), zStart: 0, doc: I(0.04), finish: I(0.008), rpm: 1800, feed: I(0.01), finishFeed: I(0.004) }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01]] },
+        { title: 'Cut the groove', type: 'groove', text: 'Switch to T2, the 1/8 (' + m(0.125) + ') grooving tool. The groove is ' + m(0.2) + ' wide with a Ø' + m(0.5) + ' bottom. Its chuck-side wall is at Z-' + m(0.95) + ' (' + m(0.75) + ' + ' + m(0.2) + '). Start diameter ' + m(0.625) + ', tool width ' + m(0.125) + '.',
+          why: 'The groove is wider than the tool, so the app plunges twice and overlaps them. On this machine the tool is measured from its chuck-side corner, so you give the chuck-side wall. Keep grooving feeds light, around ' + m(0.002) + ' to ' + m(0.003) + ' mm/rev.',
+          ref: { tool: 2, startDia: I(0.625), dia: I(0.5), width: I(0.2), toolWidth: I(0.125), z: I(-0.95), rpm: 900, feed: I(0.0025) }, keys: [['startDia', 0.01], ['dia', 0.01], ['width', 0.01], ['toolWidth', 0.01], ['z', 0.01]] }
+      ]
+    });
+
+    // Chess Pawn
+    (function () {
+      var ref = { tool: 3, stockDia: I(1), startZ: 0, startDia: 0, doc: I(0.045), finish: I(0.008), rpm: 1800, feed: I(0.009), finishFeed: I(0.003),
+        segs: [{ type: 'arc', z: I(-0.45), d: I(0.3), r: I(0.25), bulge: 'out' }, { type: 'line', z: I(-0.48), d: I(0.3) }, { type: 'line', z: I(-0.48), d: I(0.625) }, { type: 'line', z: I(-0.56), d: I(0.625) },
+          { type: 'line', z: I(-0.56), d: I(0.4) }, { type: 'arc', z: I(-1.125), d: I(0.7), r: I(0.75), bulge: 'in' }, { type: 'line', z: I(-1.2), d: I(0.8) }, { type: 'line', z: I(-1.375), d: I(0.8) }, { type: 'line', z: I(-1.425), d: I(0.9) }, { type: 'line', z: I(-1.55), d: I(0.9) }] };
+      var refRough = { tool: 1, stockDia: I(1), startZ: 0, startDia: I(0.525), doc: I(0.06), finish: I(0.008), rpm: 1500, feed: I(0.01), finishFeed: I(0.004),
+        segs: [{ type: 'line', z: I(-0.48), d: I(0.525) }, { type: 'line', z: I(-0.48), d: I(0.625) }, { type: 'line', z: I(-0.96), d: I(0.625) }, { type: 'line', z: I(-1.125), d: I(0.7) }, { type: 'line', z: I(-1.2), d: I(0.8) }, { type: 'line', z: I(-1.375), d: I(0.8) }, { type: 'line', z: I(-1.425), d: I(0.9) }, { type: 'line', z: I(-1.55), d: I(0.9) }] };
+      var refV = { tool: 3, stockDia: I(0.7), startZ: 0, startDia: 0, doc: I(0.045), finish: I(0.008), rpm: 1800, feed: I(0.007), finishFeed: I(0.003), segs: ref.segs.slice(0, 6) };
+      var pts = null; function PP() { return pts || (pts = root.LATHE.profilePts(ref)); }
+      ltwin('l-pawn', {
+        id: 'l-pawn-in', name: 'Chess Pawn', level: 4,
+        blurb: 'Your own pawn on 1 inch bar: a ball head, a collar and a curved body. A profile with arcs.',
+        stock: { dia: I(1), stick: I(1.875), top: I(0.02) },
+        tools: [LT.turn, LT.groove, LT.vprof],
+        get profile() { return PP().map(function (p2) { return [p2.z, p2.x / 2]; }).concat([[I(-1.55), I(0.5)], [I(-1.875), I(0.5)]]); },
+        drawing: { dims: [{ d: 'dia', z: I(-0.52), r: I(0.3125), t: 'Ø' + dt(0.625) }, { d: 'dia', z: I(-1.29), r: I(0.4), t: 'Ø' + dt(0.8) }, { d: 'len', a: 0, b: I(-0.56), t: dt(0.56) }, { d: 'len', a: 0, b: I(-1.55), t: dt(1.55), lvl: 1 }],
+          notes: ['HEAD R' + m(0.25) + ' BALL, BODY R' + m(0.75) + ' CURVE', 'Ø' + m(0.9) + ' BASE RING, STOCK Ø' + m(1) + ' (1 INCH BAR)'] },
+        target: function (z) { if (z > 0) return 0; if (z < I(-1.55)) return I(0.5); var r = root.LATHE.profileR(PP(), z); return r == null ? I(0.5) : r; },
+        edges: function (z) { var e = Math.min(Math.abs(z), Math.abs(z + I(1.55))); [-0.48, -0.56, -1.375, -1.425, -0.45, -1.125, -1.2].forEach(function (b) { e = Math.min(e, Math.abs(z - I(b))); }); return z > I(-0.05) ? 0 : e; },
+        steps: [
+          face(1, 1500, 'Face from Z start ' + m(0.02) + ' to Z0, start diameter ' + m(1) + ', T1 turning tool.', 'Face first, every time. On a pawn, Z0 is the top of the ball.'),
+          { title: 'Rough with the CNMG', type: 'lprofile',
+            text: 'On a real lathe you would not run this whole shape with one tool. First unit: T1, the CNMG, takes everything it can reach. That means straight lines and steps or tapers going OUT toward the chuck, never in. Start at Z0 on diameter ' + m(0.525) + ', which leaves ' + m(0.0125) + ' a side on the ball. Run that diameter back to the collar at Z-' + m(0.48) + ', step out to Ø' + m(0.625) + ', carry Ø' + m(0.625) + ' past the collar to Z-' + m(0.96) + ', taper out to Ø' + m(0.7) + ' at Z-' + m(1.125) + ', then finish the base: Ø' + m(0.8) + ' at Z-' + m(1.2) + ', straight to Z-' + m(1.375) + ', chamfer out to Ø' + m(0.9) + ' at Z-' + m(1.425) + ' and run to Z-' + m(1.55) + '.',
+            why: 'The CNMG is the strong insert, so it does the heavy roughing and finishes the collar and the base while it is there. It cannot cut going in toward the center behind a shoulder, the back of the insert would rub. So it leaves the ball, the neck and the hollow of the body for the next tool.',
+            ref: refRough, keys: [['startZ', 0.01], ['startDia', 0.01], ['segs', 0.01]] },
+          { title: 'Finish the ball and body with the V tool', type: 'lprofile',
+            text: 'Second unit: T3, the 35\u00b0 V profile tool, goes in where the CNMG could not. Start at Z0 on the center (diameter ' + m(0) + '). The ball is an R' + m(0.25) + ' arc that bulges out and ends at Z-' + m(0.45) + ', Ø' + m(0.3) + '. Run the neck to Z-' + m(0.48) + ', step out to Ø' + m(0.625) + ', cross the collar to Z-' + m(0.56) + ', drop in to Ø' + m(0.4) + ' behind it, then the body is an R' + m(0.75) + ' arc that curves in and ends at Z-' + m(1.125) + ', Ø' + m(0.7) + '. Stock diameter for this unit is ' + m(0.7) + ', because the CNMG already took the rest. Use Show me the first time and follow along on the print.',
+            why: 'The V insert is narrow enough to reach in behind the ball and behind the collar. It roughs what is left there in light passes, then makes one finish pass along the outline. On a real lathe, the square wall behind the collar, the one that faces the chuck, gets cleaned up with a groover or a back-facing tool and blended in. A front-facing V insert gets close but cannot leave it dead square. This trainer does not have that unit yet.',
+            ref: refV, keys: [['startZ', 0.01], ['startDia', 0.01], ['segs', 0.01]] }
+        ]
+      });
+    })();
+
+    // Threaded Stud
+    ltwin('l-thread', {
+      id: 'l-thread-in', name: 'Threaded Stud', level: 5,
+      blurb: 'Turn a stud on 3/4 bar, cut a relief groove, then single-point a 1/2-20 thread.',
+      stock: { dia: I(0.75), stick: I(1.75), top: I(0.02) },
+      tools: [LT.turn, LT.groove, LT.thread60],
+      profile: [[0, I(0.21)], [I(-0.04), I(0.25)], [I(-0.875), I(0.25)], [I(-0.875), I(0.2075)], [I(-1), I(0.2075)], [I(-1), I(0.375)], [I(-1.75), I(0.375)]],
+      drawing: { dims: [{ d: 'dia', z: I(-0.43), r: I(0.25), t: '1/2-20 UNF', raw: true }, { d: 'dia', z: I(-0.9375), r: I(0.2075), t: 'Ø' + dt(0.415) }, { d: 'len', a: I(-0.875), b: I(-1), t: dt(0.125), lvl: 1 }, { d: 'len', a: 0, b: I(-1), t: dt(1), lvl: 2 }], notes: ['THREAD 1/2-20 UNF, MAJOR Ø' + m(0.5) + ', ROOT Ø' + m(0.4387) + ', PITCH ' + m(0.05), 'RELIEF GROOVE ' + m(0.125) + ' WIDE x Ø' + m(0.415) + ', CHAMFER ' + m(0.04) + ' x 45\u00b0', 'STOCK Ø' + m(0.75) + ' (3/4 BAR)'] },
+      target: function (z) { if (z > 0) return 0; if (z > I(-0.04)) return I(0.21) - z; if (z > I(-0.875)) return I(0.25); if (z > I(-1)) return I(0.2075); return I(0.375); },
+      // the threaded length is not graded point by point, only the groove and the shoulder are measured
+      edges: function (z) { return z > I(-0.89) ? 0 : Math.min(Math.abs(z + I(0.875)), Math.abs(z + I(1))); },
+      steps: [
+        face(0.75, 1600, 'Face from Z start ' + m(0.02) + ' to Z0, start diameter ' + m(0.75) + '.'),
+        { title: 'Turn the thread diameter', type: 'turn', text: 'Turn from Ø' + m(0.75) + ' to Ø' + m(0.5) + ', ' + m(1) + ' long from Z0. That is the major diameter of a 1/2-20 thread.', why: 'A thread is cut into a plain diameter, so that diameter has to be right first. In a real shop you turn it a hair under nominal so the crests do not bind in the nut.',
+          ref: { tool: 1, startDia: I(0.75), dia: I(0.5), length: I(1), zStart: 0, doc: I(0.06), finish: I(0.008), rpm: 1800, feed: I(0.01), finishFeed: I(0.004) }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01]] },
+        { title: 'Chamfer the end', type: 'chamfer', text: 'Break the front edge: edge diameter ' + m(0.5) + ', chamfer size ' + m(0.04) + ', at Z0.', why: 'The chamfer gives the threading tool a clean start and lets the nut find the first thread.',
+          ref: { tool: 1, dia: I(0.5), size: I(0.04), z: 0, rpm: 1800, feed: I(0.004) }, keys: [['dia', 0.01], ['size', 0.01], ['z', 0.01]] },
+        { title: 'Cut the thread relief', type: 'groove', text: 'Switch to T2, the 1/8 (' + m(0.125) + ') grooving tool. Cut a relief groove ' + m(0.125) + ' wide with a Ø' + m(0.415) + ' bottom. Its chuck-side wall is at Z-' + m(1) + ', against the shoulder. Start diameter ' + m(0.5) + ', tool width ' + m(0.125) + '.',
+          why: 'The threading tool needs somewhere to run out. The relief is cut below the root of the thread, so the tool comes out into open air at the end of every pass and never drags a ring around the part.',
+          ref: { tool: 2, startDia: I(0.5), dia: I(0.415), width: I(0.125), toolWidth: I(0.125), z: I(-1), rpm: 900, feed: I(0.0025) }, keys: [['startDia', 0.01], ['dia', 0.01], ['width', 0.01], ['toolWidth', 0.01], ['z', 0.01]] },
+        { title: 'Cut the thread', type: 'thread', text: 'Switch to T4, the 60\u00b0 threading tool. Major diameter ' + m(0.5) + ', root diameter ' + m(0.4387) + '. The pitch is ' + m(0.05) + ', which is 20 threads per inch, and on a thread the pitch IS the feed per rev. Start at Z' + m(0.125) + ', in front of the part, and end at Z-' + m(0.94) + ', inside the relief groove. First pass ' + m(0.012) + ' deep per side, 600 RPM.',
+          why: 'The machine takes the thread in several passes, each one a little shallower than the last, then one spring pass at full depth. It starts out in front of the part so the slide is in step with the spindle before the tool touches. Do not change the spindle speed between passes on a real machine, or the tool will not land in the same groove.',
+          ref: { tool: 4, dia: I(0.5), minor: I(0.4387), feed: I(0.05), zStart: I(0.125), z: I(-0.94), doc: I(0.012), rpm: 600 }, keys: [['dia', 0.01], ['minor', 0.01], ['feed', 0.005], ['zStart', 0.01], ['z', 0.01]] }
+      ]
+    });
+
+    // Knurled Handle
+    ltwin('l-knurl', {
+      id: 'l-knurl-in', name: 'Knurled Handle', level: 5,
+      blurb: 'Turn a handle on 3/4 bar and roll a diamond knurl onto it for grip.',
+      stock: { dia: I(0.75), stick: I(1.75), top: I(0.02) },
+      tools: [LT.turn, LT.knurl],
+      profile: [[0, I(0.31)], [I(-0.04), I(0.35)], [I(-1.25), I(0.35)], [I(-1.25), I(0.375)], [I(-1.75), I(0.375)]],
+      drawing: { dims: [{ d: 'dia', z: I(-0.625), r: I(0.35), t: 'Ø' + dt(0.7) }, { d: 'len', a: I(-0.15), b: I(-1.05), t: dt(0.9), lvl: 1 }, { d: 'len', a: 0, b: I(-1.25), t: dt(1.25), lvl: 2 }], notes: ['MEDIUM DIAMOND KNURL, Z-' + m(0.15) + ' TO Z-' + m(1.05), 'CHAMFER ' + m(0.04) + ' x 45\u00b0, STOCK Ø' + m(0.75) + ' (3/4 BAR)'] },
+      target: function (z) { if (z > 0) return 0; if (z > I(-0.04)) return I(0.31) - z; if (z > I(-1.25)) return I(0.35); return I(0.375); },
+      // the knurled band is not graded point by point, only the plain ends and the shoulder
+      edges: function (z) { return z < I(-0.126) && z > I(-1.074) ? 0 : Math.min(Math.abs(z), Math.abs(z + I(1.25))); },
+      steps: [
+        face(0.75, 1600, 'Face from Z start ' + m(0.02) + ' to Z0, start diameter ' + m(0.75) + '.'),
+        { title: 'Turn the handle diameter', type: 'turn', text: 'Turn from Ø' + m(0.75) + ' to Ø' + m(0.7) + ', ' + m(1.25) + ' long from Z0.', why: 'A knurl only tracks cleanly on a round, true diameter. Turn it first, then knurl it in the same chucking.',
+          ref: { tool: 1, startDia: I(0.75), dia: I(0.7), length: I(1.25), zStart: 0, doc: I(0.04), finish: I(0.008), rpm: 1800, feed: I(0.01), finishFeed: I(0.004) }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01]] },
+        { title: 'Chamfer the end', type: 'chamfer', text: 'Break the front edge: edge diameter ' + m(0.7) + ', chamfer size ' + m(0.04) + ', at Z0.', why: 'Chamfer before you knurl. A knurl throws a burr at its ends, and a chamfer gives it somewhere to go.',
+          ref: { tool: 1, dia: I(0.7), size: I(0.04), z: 0, rpm: 1800, feed: I(0.004) }, keys: [['dia', 0.01], ['size', 0.01], ['z', 0.01]] },
+        { title: 'Roll the knurl', type: 'knurl', text: 'Switch to T5, the diamond knurling tool. Knurl the Ø' + m(0.7) + ' from Z-' + m(0.15) + ' to Z-' + m(1.05) + '. Press in ' + m(0.012) + ' per side, 300 RPM, feed ' + m(0.012) + ' mm/rev.',
+          why: 'Knurling does not cut. Two hard wheels press the metal and push it up into diamonds, so it wants a slow spindle, a steady feed and plenty of coolant to wash the flakes out. The tool presses in, sits for a moment so the pattern picks up all the way around, then feeds along. The finished diameter grows a little, so if the part has to fit something, turn it slightly under first.',
+          ref: { tool: 5, dia: I(0.7), zStart: I(-0.15), z: I(-1.05), depth: I(0.012), rpm: 300, feed: I(0.012) }, keys: [['dia', 0.01], ['zStart', 0.01], ['z', 0.01], ['depth', 0.01]] }
+      ]
+    });
+  })();
+
   // The Square
   twin('m-square', {
     id: 'm-square-in', name: 'The Square', level: 1,
@@ -2717,13 +2876,13 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     var b3 = el('button', 'btn', 'Enter a code'); b3.type = 'button'; b3.onclick = function () { askCode('Project packs'); }; bar.appendChild(b3);
   }
   // ---------- pack unlock codes (light lock: hashed codes checked in the page) ----------
-  var PACK_HASH = { 'Make Your Own Vise Stops': 'a90043c4', 'Build Your Own Vise': '5f58eb88', 'Chess Set': 'c4e6624c', 'Battle Bot Build': '80ba2db' }, ALL_HASH = '20e3b8e6', TEST_HASH = '2a7ab8c5';
+  var PACK_HASH = { 'Make Your Own Vise Stops': 'a90043c4', 'Build Your Own Vise': '5f58eb88', 'Chess Set': 'c4e6624c', 'Battle Bot Build': '80ba2db' }, ALL_HASH = '20e3b8e6', TEST_HASH = '2a7ab8c5', GIFT_HASH = ['8a2873bf'];   // thank-you codes that open every pack
   function unlockedList() { try { return JSON.parse(localStorage.getItem('oscUnlock') || '[]'); } catch (e) { return []; } }
   function packUnlocked(name) { var l = unlockedList(); return l.indexOf(name) >= 0 || l.indexOf('*') >= 0; }
   function tryCode(name, code) {
     var h = OSC_PACKS.hash(code), l = unlockedList();
     if (h === TEST_HASH) { l.push('*'); try { localStorage.setItem('oscTester', '1'); localStorage.setItem('oscUnlock', JSON.stringify(l)); } catch (e) {} testerBar(); return 'all'; }
-    if (h === ALL_HASH) l.push('*'); else if (h === PACK_HASH[name]) l.push(name);
+    if (h === ALL_HASH || GIFT_HASH.indexOf(h) >= 0) { h = ALL_HASH; l.push('*'); } else if (h === PACK_HASH[name]) l.push(name);
     else { var other = Object.keys(PACK_HASH).filter(function (n) { return PACK_HASH[n] === h; })[0]; if (!other) return null; l.push(other); name = other; }
     try { localStorage.setItem('oscUnlock', JSON.stringify(l)); } catch (e) {} return h === ALL_HASH ? 'all' : name;
   }
@@ -4179,7 +4338,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
           else if (s.bo) { for (var qb = idx(z + 0.1); qb <= qi; qb++) if (qb >= 0 && Rz[qb] > 0 && Iz[qb] < r) Iz[qb] = r; }
           else if (s.ith > 0 && Math.abs(s.b.x - s.a.x) < 1e-6) { var iph = (((s.zs - z) % s.ith) + s.ith) % s.ith, idd2 = Math.min(iph, s.ith - iph), irr = r - idd2 * 1.732; if (Rz[qi] > 0 && Iz[qi] < irr) Iz[qi] = irr; }
           continue; }
-        if (s.th > 0) { if (Math.abs(s.b.x - s.a.x) < 1e-6) { var ph = (((s.zs - z) % s.th) + s.th) % s.th, dd = Math.min(ph, s.th - ph), rr = r + dd * s.ths, qt = idx(z); if (qt >= 0 && qt < n && Rz[qt] > rr) Rz[qt] = rr; } }
+        if (s.th > 0) { if (Math.abs(s.b.x - s.a.x) < 1e-6) { var ph = (((s.zs - z) % s.th) + s.th) % s.th, dd = Math.min(ph, s.th - ph), rr = (s.ths !== 1.732 && (k === 0 || k === nn)) ? r : r + dd * s.ths, qt = idx(z);   /* a knurl wheel sits at full depth where it stops, so pulling out there is never a crash */ if (qt >= 0 && qt < n && Rz[qt] > rr) Rz[qt] = rr; } }
         else if (s.face) { for (var q = idx(z); q >= 0; q--) if (Rz[q] > r) Rz[q] = r; }
         else if (s.w > 0) { for (var q2 = idx(z + s.w); q2 <= idx(z); q2++) if (q2 >= 0 && q2 < n && Rz[q2] > r) Rz[q2] = r; }
         else { var nw = Math.abs(s.b.x - s.a.x) < 1e-6 ? 0.1 : 0; for (var q3 = idx(z + nw); q3 <= idx(z - nw); q3++) if (q3 >= 0 && q3 < n && Rz[q3] > r) Rz[q3] = r; }
