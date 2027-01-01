@@ -776,16 +776,20 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     var L = [], moves = [], cur = { x: n(prog.stockDia, 25) + 10, z: 5 }, warn = [];
     var stockD = n(prog.stockDia, 25);
     function out(s) { L.push(s); }
+    var cssV = 0, cssMax = 0;   // constant surface speed (G96) for the unit being built, 0 = fixed RPM
     function mv(type, x, z, f, rpm, u) {
-      moves.push({ type: type, f: f, rpm: rpm, u: u, pts: [{ x: cur.x, z: cur.z }, { x: x, z: z }] });
+      moves.push({ type: type, f: f, rpm: rpm, u: u, css: cssV, max: cssMax, pts: [{ x: cur.x, z: cur.z }, { x: x, z: z }] });
       out((type === 'rapid' ? 'G0' : 'G1') + ' X' + f3(x) + ' Z' + f3(z) + (type === 'rapid' ? '' : ' F' + f3(f)));
       cur = { x: x, z: z };
     }
     function toolOn(u, i) {
       var t = Math.max(1, Math.round(n(u.tool, 1))), tt = (t < 10 ? '0' : '') + t;
+      cssV = 0;
       out('(UNIT: ' + (UNIT_LABELS[u.type] || u.type).toUpperCase() + ')');
       out('G28 U0 W0'); out('T' + tt + tt);
       if (u.type === 'xdrill' || u.type === 'fdrill') { out('M5'); out('M14 (C-AXIS ON. THIS CODE VARIES BY MACHINE)'); out('G28 H0'); out('G97 S' + Math.round(n(u.rpm, 2000)) + ' M13 (LIVE TOOL ON)'); out('M8'); return; }
+      cssV = (u.type === 'lface' || u.type === 'turn') ? Math.max(0, n(u.css, 0)) : 0; cssMax = Math.max(1, n(u.maxRpm, 3000));
+      if (cssV > 0) { out('G50 S' + Math.round(cssMax) + ' (SPINDLE SPEED CLAMP)'); out('G96 S' + Math.round(cssV) + ' M3 (CONSTANT SURFACE SPEED, M/MIN)'); out('M8'); return; }
       out('G97 S' + Math.round(n(u.rpm, 1200)) + ' M3'); out('M8');
     }
     out('%'); out('(' + (prog.name || 'LATHE PART').toUpperCase() + ')');
@@ -1739,6 +1743,29 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
       { title: 'Roll the knurl', type: 'knurl', text: 'Switch to T5, the diamond knurling tool. Knurl the Ø‹18› from Z-‹4› to Z-‹28›. Press in ‹0.3› per side, 300 RPM, feed ‹0.3› mm/rev.',
         why: 'Knurling does not cut. Two hard wheels press the metal and push it up into diamonds, so it wants a slow spindle, a steady feed and plenty of coolant to wash the flakes out. The tool presses in, sits for a moment so the pattern picks up all the way around, then feeds along. The finished diameter grows a little, so if the part has to fit something, turn it slightly under first.',
         ref: { tool: 5, dia: 18, zStart: -4, z: -28, depth: 0.3, rpm: 300, feed: 0.3 }, keys: [['dia', 0.01], ['zStart', 0.01], ['z', 0.01], ['depth', 0.01]] }
+    ]
+  });
+
+  P.push({
+    id: 'l-css', mode: 'lathe', name: 'Constant Surface Speed', level: 5,
+    blurb: 'G96 against G97: let the spindle speed itself up as the diameter gets smaller, and clamp it so it cannot run away.',
+    stock: { dia: 40, stick: 45, top: 0.5 },
+    tools: [LATHE_TOOLS.turn, LATHE_TOOLS.groove3],
+    profile: [[0, 8], [-15, 8], [-15, 18], [-30, 18], [-30, 20], [-45, 20]],
+    drawing: { dims: [{ d: 'dia', z: -7.5, r: 8, t: 'Ø16' }, { d: 'dia', z: -23, r: 18, t: 'Ø36' }, { d: 'len', a: 0, b: -15, t: '15', lvl: 1 }, { d: 'len', a: 0, b: -30, t: '30', lvl: 2 }], notes: ['CUT AT 150 M/MIN (ABOUT 490 SFM), CLAMP 3000 RPM', 'STOCK Ø‹40›, ‹0.5› ON THE FACE'] },
+    target: function (z) { if (z > 0) return 0; if (z > -15) return 8; if (z > -30) return 18; return 20; },
+    edges: function (z) { return Math.min(Math.abs(z), Math.abs(z + 15), Math.abs(z + 30)); },
+    steps: [
+      { title: 'Face with constant surface speed', type: 'lface',
+        text: 'Every lesson so far ran a fixed RPM. That is G97. This one uses G96, constant surface speed: you give the speed of the metal going past the tool, and the control works out the RPM from the diameter the tool is on. Face from Z start ‹0.5› to Z0, start diameter ‹40›, T1. Surface speed 150 m/min (about 490 SFM). Max spindle RPM 3000. Watch the RPM next to the sound tag while it cuts.',
+        why: 'RPM = surface speed / (pi x diameter). At Ø40 mm, 150 m/min is about 1190 RPM. As the tool feeds in toward the center the diameter shrinks, so the spindle has to turn faster to keep the same speed at the tool tip. At the center the diameter is zero and the answer is infinite RPM. That is what the clamp is for: on most Fanuc style lathes G50 S3000 tells the spindle it may never go over 3000, however small the diameter gets. Always set the clamp before G96, and set it for what the chuck and the part can safely take.',
+        ref: { tool: 1, zStart: 0.5, zEnd: 0, doc: 0.5, startDia: 40, css: 150, maxRpm: 3000, feed: 0.15 }, keys: [['zStart', 0.01], ['zEnd', 0.01], ['startDia', 0.01], ['css', 3], ['maxRpm', 0.5]] },
+      { title: 'Turn the big diameter', type: 'turn', text: 'Turn from Ø‹40› to Ø‹36›, ‹30› long from Z0. Same surface speed, 150 m/min, and the same 3000 RPM clamp.',
+        why: 'You did not have to work out an RPM. At Ø36 mm the control runs about 1330 RPM on its own. Feed on a lathe is per revolution, so the chip stays the same thickness whatever the spindle is doing.',
+        ref: { tool: 1, startDia: 40, dia: 36, length: 30, zStart: 0, doc: 1, finish: 0.2, css: 150, maxRpm: 3000, feed: 0.25, finishFeed: 0.1 }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01], ['css', 3], ['maxRpm', 0.5]] },
+      { title: 'Turn the small diameter', type: 'turn', text: 'Turn from Ø‹36› to Ø‹16›, ‹15› long from Z0, ‹1.5› per side per pass. Still 150 m/min with the 3000 clamp. Listen to the spindle climb with every pass.',
+        why: 'Same tool, same surface speed, but at Ø16 mm the spindle is up near 2980 RPM, two and a half times what it turned on the bar. With a fixed RPM you would have to pick one speed: right for the big diameter and too slow on the small one, or right for the small one and too fast on the bar. That is why turning and facing normally run G96. Go back to G97, a fixed RPM, for threading, drilling, tapping and knurling: a thread needs the spindle and the feed locked together, and a drill on the centerline has no diameter for the control to work from.',
+        ref: { tool: 1, startDia: 36, dia: 16, length: 15, zStart: 0, doc: 1.5, finish: 0.2, css: 150, maxRpm: 3000, feed: 0.25, finishFeed: 0.1 }, keys: [['startDia', 0.01], ['dia', 0.01], ['length', 0.01], ['css', 3], ['maxRpm', 0.5]] }
     ]
   });
 
@@ -2726,7 +2753,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   var ST = { mode: 'mill', proj: null, step: 0, units: [], checked: [], sim: null, anim: null };
   // ---------- units: everything is stored in mm, shown in mm or inches ----------
   var U = { inch: false }; try { U.inch = localStorage.getItem('oscUnits') === 'in'; } catch (e) {}
-  var NOCONV = { dwell: 1, rpm: 1, holes: 1, c: 1, startAngle: 1, tool: 1, cycle: 1, shape: 1, side: 1 };
+  var NOCONV = { dwell: 1, rpm: 1, maxRpm: 1, holes: 1, c: 1, startAngle: 1, tool: 1, cycle: 1, shape: 1, side: 1 };
   function trimN(x, dp) { var s = x.toFixed(dp); if (dp > 3) s = s.replace(/0+$/, '').replace(/\.(\d{0,2})$/, function (m, d) { return '.' + (d + '000').slice(0, 3); }); return s.replace(/^(-?)0\./, '$1.').replace(/^-0+(\.0+)?$/, '0'); }
   function fmtL(mm, dp) { if (!isFinite(mm)) return ''; if (!U.inch) return String(Math.round(mm * 10000) / 10000); return trimN(mm / 25.4, dp || 4); }
   function Lu(mm) { return fmtL(mm, 3) + (U.inch ? ' in' : ' mm'); }
@@ -2737,10 +2764,10 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       return num + (prose ? (U.inch ? ' in' : ' mm') : ''); });
   }
   function TP(str) { return T(str, true); }
-  function TL(lbl) { return U.inch ? String(lbl).replace(/mm\/min/g, 'in/min').replace(/mm\/rev/g, 'in/rev').replace(/\bmm\b/g, 'in') : lbl; }
+  function TL(lbl) { return U.inch ? String(lbl).replace('Surface speed m/min', 'Surface speed SFM').replace(/mm\/min/g, 'in/min').replace(/mm\/rev/g, 'in/rev').replace(/\bmm\b/g, 'in') : lbl; }
   function dimT(t) { return U.inch ? String(t).replace(/(\d+(?:\.\d+)?)/g, function (m) { return trimN(parseFloat(m) / 25.4, 3); }) : t; }
-  function toDisp(k, v) { if (NOCONV[k] || v === '' || v == null) return v; var x = parseFloat(v); if (!isFinite(x) || !U.inch) return v; return trimN(x / 25.4, 4); }
-  function fromDisp(k, v) { if (NOCONV[k] || !U.inch) return v; var x = parseFloat(v); if (!isFinite(x)) return v; return String(x * 25.4); }
+  function toDisp(k, v) { if (NOCONV[k] || v === '' || v == null) return v; var x = parseFloat(v); if (!isFinite(x) || !U.inch) return v; if (k === 'css') return String(Math.round(x * 3.28084)); return trimN(x / 25.4, 4); }
+  function fromDisp(k, v) { if (NOCONV[k] || !U.inch) return v; var x = parseFloat(v); if (!isFinite(x)) return v; if (k === 'css') return String(x / 3.28084); return String(x * 25.4); }
   function UT() { return U.inch ? 0.013 : 0; }
   function setUnits(inch) {
     U.inch = inch; try { localStorage.setItem('oscUnits', inch ? 'in' : 'mm'); } catch (e) {}
@@ -2771,8 +2798,8 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     pocket: [['tool', 'Tool', 'tool'], ['x0', 'Corner X0', 'n'], ['y0', 'Corner Y0', 'n'], ['xlen', 'X length', 'n'], ['ylen', 'Y length', 'n'], ['depth', 'Depth', 'n'], ['depthPerPass', 'Depth per pass', 'n'], ['stepover', 'Stepover', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/min', 'n']],
     drill: [['tool', 'Tool', 'tool'], ['cycle', 'Cycle', 'sel', [['G81', 'G81 drill'], ['G83', 'G83 peck'], ['G73', 'G73 chip break'], ['G82', 'G82 drill + dwell'], ['G84', 'G84 rigid tap'], ['G85', 'G85 ream / bore (feed out)']]], ['depth', 'Depth', 'n'], ['peck', 'Peck (G83/G73/G84)', 'n'], ['dwell', 'Dwell sec (G82)', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/min', 'n']],
     bolt: [['tool', 'Tool', 'tool'], ['cycle', 'Cycle', 'sel', [['G81', 'G81 drill'], ['G83', 'G83 peck'], ['G73', 'G73 chip break'], ['G82', 'G82 drill + dwell'], ['G84', 'G84 rigid tap'], ['G85', 'G85 ream / bore (feed out)']]], ['cx', 'Center X', 'n'], ['cy', 'Center Y', 'n'], ['bcd', 'Bolt circle dia', 'n'], ['holes', 'Number of holes', 'n'], ['startAngle', 'First hole angle', 'n'], ['depth', 'Depth', 'n'], ['peck', 'Peck', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/min', 'n']],
-    lface: [['tool', 'Tool', 'tool'], ['startDia', 'Start diameter', 'n'], ['zStart', 'Z start (stock face)', 'n'], ['zEnd', 'Z end', 'n'], ['doc', 'Depth per pass (Z)', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/rev', 'n']],
-    turn: [['tool', 'Tool', 'tool'], ['startDia', 'Start diameter', 'n'], ['dia', 'Finish diameter', 'n'], ['length', 'Length', 'n'], ['zStart', 'Z start', 'n'], ['doc', 'Depth of cut per side', 'n'], ['finish', 'Finish allowance per side', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Rough feed mm/rev', 'n'], ['finishFeed', 'Finish feed mm/rev', 'n']],
+    lface: [['tool', 'Tool', 'tool'], ['startDia', 'Start diameter', 'n'], ['zStart', 'Z start (stock face)', 'n'], ['zEnd', 'Z end', 'n'], ['doc', 'Depth per pass (Z)', 'n'], ['css', 'Surface speed m/min (G96)', 'n', 'opt'], ['maxRpm', 'Max spindle RPM (G50 clamp)', 'n', 'opt'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/rev', 'n']],
+    turn: [['tool', 'Tool', 'tool'], ['startDia', 'Start diameter', 'n'], ['dia', 'Finish diameter', 'n'], ['length', 'Length', 'n'], ['zStart', 'Z start', 'n'], ['doc', 'Depth of cut per side', 'n'], ['finish', 'Finish allowance per side', 'n'], ['css', 'Surface speed m/min (G96)', 'n', 'opt'], ['maxRpm', 'Max spindle RPM (G50 clamp)', 'n', 'opt'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Rough feed mm/rev', 'n'], ['finishFeed', 'Finish feed mm/rev', 'n']],
     chamfer: [['tool', 'Tool', 'tool'], ['dia', 'Edge diameter', 'n'], ['size', 'Chamfer size', 'n'], ['z', 'Edge Z', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/rev', 'n']],
     stock: [['w', 'Stock width (X)', 'n'], ['h', 'Stock depth (Y)', 'n'], ['t', 'Stock thickness (Z)', 'n'], ['stickout', 'Sticking up out of the vise', 'n'], ['mat', 'Material', 'sel', [['al', 'Aluminum 6061'], ['st', 'Mild steel 1018'], ['pl', 'Plastic (Delrin)']]], ['safez', 'Safe Z (initial point)', 'n']],
     setup: [['g54x', 'G54 X', 'n'], ['g54y', 'G54 Y', 'n'], ['g54z', 'G54 Z', 'n'], ['safez', 'Safe Z (initial point)', 'n']],
@@ -3304,7 +3331,9 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     if (docked && dock) { var db = el('div', 'dockbtns'); var c1 = el('button', 'btn primary', 'Check step'); c1.onclick = function () { $('#btnCheck').click(); }; var c2 = el('button', 'btn', 'Next step \u203a'); c2.onclick = function () { $('#btnNext').click(); }; db.appendChild(c1); db.appendChild(c2); dock.appendChild(db);
       form.appendChild(el('div', 'msg tip', 'The edge finder controls are right under the simulation, so you can watch the part while you jog.')); }
     F[s.type].forEach(function (f) {
-      if (f[3] && typeof f[3] === 'string' && u.shape !== f[3]) return;
+      var cssStep = !!(s.ref && s.ref.css != null);
+      if (f[3] === 'opt') { if (!cssStep) return; } else if (f[3] && typeof f[3] === 'string' && u.shape !== f[3]) return;
+      if (cssStep && f[0] === 'rpm') return;   // a constant surface speed step has no fixed RPM to enter
       var cell = el('label', 'fc'); cell.appendChild(el('span', 'fl', TL(f[1])));
       var inp;
       if (f[2] === 'tool') { inp = el('select'); var o0 = el('option', null, 'pick a tool'); o0.value = ''; inp.appendChild(o0);
@@ -4098,7 +4127,9 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     }
     // cutting data and safety
     var rpm = num(u.rpm, NaN), feed = num(u.feed, NaN), lathe = p.mode === 'lathe';
-    if (!(rpm > 0)) errs.push('Spindle RPM is missing.'); else if (rpm > (lathe ? 4000 : 24000)) errs.push('RPM is over what this machine can do (' + (lathe ? 4000 : 24000) + ' max).');
+    var cssOn = (s.type === 'lface' || s.type === 'turn') && s.ref && s.ref.css != null;
+    if (cssOn) { var cv = num(u.css, NaN), cm = num(u.maxRpm, NaN); if (cv > 450) errs.push('That surface speed is too fast for a carbide insert in aluminum on this machine. Stay under about ' + (U.inch ? '1500 SFM' : '450 m/min') + '.'); if (!(cm > 0)) errs.push('Without a max RPM clamp the spindle runs away as the tool gets near the center.'); else if (cm > 4000) errs.push('The clamp is over what this machine can do (4000 max).'); }
+    else if (!(rpm > 0)) errs.push('Spindle RPM is missing.'); else if (rpm > (lathe ? 4000 : 24000)) errs.push('RPM is over what this machine can do (' + (lathe ? 4000 : 24000) + ' max).');
     if (!(feed > 0)) errs.push('Feed is missing.');
     if (t) {
       var okType = { face: ['face mill', 'end mill'], profile: ['end mill'], pocket: ['end mill'], drill: HOLE_TOOLS, bolt: HOLE_TOOLS, mchamfer: ['chamfer mill'], lface: ['turning'], turn: ['turning'], chamfer: ['turning'], groove: ['grooving'], thread: ['threading'], ldrill: ['drill'], bore: ['boring'], ithread: ['internal threading'], knurl: ['knurling'], xdrill: ['live drill'], fdrill: ['live drill'], lprofile: ['turning', 'profiling'] }[s.type];
@@ -4241,6 +4272,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     var p = ST.proj; if (!U.inch) return buildProgram().text;
     if (p.mode !== 'mill') return buildProgram().text.split('\n').map(function (l) {
       if (/^\s*\(/.test(l)) return l;
+      l = l.replace(/\bG96 S(\d+)(.*)M\/MIN\)/, function (m0, v, mid) { return 'G96 S' + Math.round(parseFloat(v) * 3.28084) + mid + 'SFM)'; });
       return l.replace(/\bG21\b/, 'G20').replace(/([XZRFIKUW])(-?\d+\.?\d*)/g, function (m, w, n) { return w + (parseFloat(n) / 25.4).toFixed(w === 'F' ? 4 : 4); }); }).join('\n');
     var keep = { rpm: 1, cone: 1, holes: 1, startAngle: 1, tool: 1, dwell: 1, type: 1, cycle: 1, comp: 1, entry: 1, dir: 1 };
     function sc(o) { if (Array.isArray(o)) return o.map(sc); if (o && typeof o === 'object') { var r = {}; Object.keys(o).forEach(function (k) { r[k] = keep[k] ? o[k] : (typeof o[k] === 'number' ? o[k] / 25.4 : sc(o[k])); }); return r; } return o; }
@@ -4323,7 +4355,8 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       if (m.u !== lastU) { tc++; lastU = m.u; }
       var a = m.pts[0], b = m.pts[1], len = Math.hypot((b.x - a.x) / 2, b.z - a.z);
       var tm = m.type === 'rapid' ? len / 6000 : len / Math.max(1e-3, m.f * m.rpm);
-      segs.push({ a: a, b: b, type: m.type, w: w, face: u.type === 'lface', th: u.type === 'thread' ? Math.max(0.1, num(u.feed, 1.5)) : u.type === 'knurl' ? 1 : 0, ths: u.type === 'knurl' ? 2 * Math.max(0.05, num(u.depth, 0.3)) : 1.732, live: m.live, feat: m.feat, id: m.id, dr: m.dr, bo: m.bo, ith: m.ith, zs: num(u.zStart, 0), len: len, u: m.u, tm: tm });
+      if (m.type !== 'rapid' && m.css > 0) { tm = 0; for (var ci = 0; ci < 24; ci++) { var cx = Math.max(0.2, Math.abs(a.x + (b.x - a.x) * (ci + 0.5) / 24)); tm += (len / 24) / Math.max(1e-3, m.f * Math.min(m.max, m.css * 1000 / (Math.PI * cx))); } }
+      segs.push({ css: m.css, max: m.max, a: a, b: b, type: m.type, w: w, face: u.type === 'lface', th: u.type === 'thread' ? Math.max(0.1, num(u.feed, 1.5)) : u.type === 'knurl' ? 1 : 0, ths: u.type === 'knurl' ? 2 * Math.max(0.05, num(u.depth, 0.3)) : 1.732, live: m.live, feat: m.feat, id: m.id, dr: m.dr, bo: m.bo, ith: m.ith, zs: num(u.zStart, 0), len: len, u: m.u, tm: tm });
       time += tm;
     });
     time += tc * 6 / 60;
@@ -4546,7 +4579,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     return { cls: cl < lo ? 'rub' : cl > hi ? 'heavy' : 'good', rpm: rpm, flutes: fl, cl: cl };
   }
   var SND_TXT = { good: ['ok', 'SOUND: smooth, steady cut. That is what you want to hear.'], rub: ['warn', 'SOUND: high squeal. The tool is rubbing, not cutting (chip too thin). Feed up or RPM down.'], heavy: ['err', 'SOUND: low growl and chatter. The tool is overloaded (chip too thick). Feed down or RPM up.'], rapid: ['spin', 'SOUND: spindle running, axes rapiding to the next cut.'] };
-  function sndTag(k) { var e = $('#sndTag'); if (!e) return; if (!k) { e.hidden = true; return; } var v = SND_TXT[k]; e.hidden = false; e.className = 'sndtag ' + v[0]; e.textContent = v[1]; }
+  function sndTag(k) { var e = $('#sndTag'); if (!e) return; if (!k) { e.hidden = true; return; } var v = SND_TXT[k]; e.hidden = false; e.className = 'sndtag ' + v[0]; e.textContent = v[1] + (ST.liveRpm && ST.proj && ST.proj.mode === 'lathe' ? ' \u00b7 S' + ST.liveRpm + ' RPM' : ''); }
   function splitSegs(list, maxL) {
     var out = [];
     list.forEach(function (sg) {
@@ -4631,7 +4664,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
           head([['UNo.', 6], ['UNIT', 8], ['PART', 6], ['CPT-X', 10], ['CPT-Z', 10], ['FIN-X', 8], ['FIN-Z', 8]]);
           row([[String(un++), 6], ['EDG', 8], ['FACE', 6], [nv(u.startDia), 10, E(i, setL('startDia'))], [nv(u.zStart), 10, E(i, setL('zStart'))], ['0.', 8], ['0.', 8]]);
           head(lhead);
-          row([['R 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [nv(u.doc), 9, E(i, setL('doc'))], [lcs(u.rpm, u.startDia), 7, E(i, setLCS('startDia'))], [fv(u.feed), 8, E(i, setF('feed'))]], 'cy');
+          row([['R 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [nv(u.doc), 9, E(i, setL('doc'))], (num0(u.css) > 0 ? [toDisp('css', u.css), 7] : [lcs(u.rpm, u.startDia), 7, E(i, setLCS('startDia'))]), [fv(u.feed), 8, E(i, setF('feed'))]], 'cy');
           head([['FIG', 4], ['PTN', 6], ['SPT-X', 10], ['SPT-Z', 10], ['FPT-X', 10], ['FPT-Z', 10]]);
           row([['1', 4], ['LIN', 6], [nv(u.startDia), 10], [zf(u.zEnd), 10, E(i, setZ('zEnd'))], ['0.', 10], [zf(u.zEnd), 10]]);
         } else if (s0.type === 'turn') {
@@ -4639,8 +4672,8 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
           head([['UNo.', 6], ['UNIT', 8], ['PART', 6], ['CPT-X', 10], ['CPT-Z', 10], ['FIN-X', 8], ['FIN-Z', 8]]);
           row([[String(un++), 6], ['BAR', 8], ['OUT', 6], [nv(u.startDia), 10, E(i, setL('startDia'))], [zf(u.zStart), 10, E(i, setZ('zStart'))], [nv(u.finish), 8, E(i, setL('finish'))], ['0.', 8]]);
           head(lhead);
-          row([['R 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [nv(u.doc), 9, E(i, setL('doc'))], [lcs(u.rpm, u.startDia), 7, E(i, setLCS('startDia'))], [fv(u.feed), 8, E(i, setF('feed'))]], 'cy');
-          row([['F 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [BL, 9], [lcs(u.rpm, u.startDia), 7, E(i, setLCS('startDia'))], [fv(u.finishFeed), 8, E(i, setF('finishFeed'))]], 'cy');
+          row([['R 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [nv(u.doc), 9, E(i, setL('doc'))], (num0(u.css) > 0 ? [toDisp('css', u.css), 7] : [lcs(u.rpm, u.startDia), 7, E(i, setLCS('startDia'))]), [fv(u.feed), 8, E(i, setF('feed'))]], 'cy');
+          row([['F 1', 6], ['GENERAL', 10], ['A', 6], [tn, 4], ['0', 5], [BL, 9], (num0(u.css) > 0 ? [toDisp('css', u.css), 7] : [lcs(u.rpm, u.startDia), 7, E(i, setLCS('startDia'))]), [fv(u.finishFeed), 8, E(i, setF('finishFeed'))]], 'cy');
           head([['FIG', 4], ['PTN', 6], ['SPT-X', 10], ['SPT-Z', 10], ['FPT-X', 10], ['FPT-Z', 10]]);
           row([['1', 4], ['LIN', 6], [nv(u.dia), 10, E(i, setL('dia'))], [zf(u.zStart), 10], [nv(u.dia), 10], [zf(tend), 10, E(i, function (u, t2) { var e = parseFloat(flipS(t2)), z0 = num0(u.zStart); if (isFinite(e) && isFinite(z0)) u.length = String(+(z0 - e).toFixed(4)); })]]);
         } else if (s0.type === 'lprofile') {
@@ -4835,7 +4868,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
         tool = { a: nx.a, b: ip, r: nx.r, w: nx.w, u: nx.u, type: nx.type }; if (!curTool) curTool = nx; }
       else if (!tool) tool = curTool;
       var last = tool ? (p.mode === 'mill' ? { x: tool.b.x, y: tool.b.y, r: tool.r, rapid: tool.type === 'rapid' } : { x: tool.b.x, z: tool.b.z, w: tool.w, rapid: tool.type === 'rapid' }) : null;
-      if (tool) { var su = prog.units[tool.u] || {}, cs = cutSound(su, lathe), rap = tool.type === 'rapid', cutting = !rap && (lathe || Math.min(tool.a.z, tool.b.z) < p.stock.top - 0.01);
+      if (tool) { var su = prog.units[tool.u] || {}, cs = cutSound(su, lathe), cssSeg = si < segs.length ? segs[si] : curTool; if (lathe && cssSeg && cssSeg.css > 0) { cs.rpm = Math.round(Math.min(cssSeg.max, cssSeg.css * 1000 / (Math.PI * Math.max(0.2, Math.abs(tool.b.x))))); ST.liveRpm = cs.rpm; } else ST.liveRpm = lathe ? (num(su.rpm, 0) || null) : null; var rap = tool.type === 'rapid', cutting = !rap && (lathe || Math.min(tool.a.z, tool.b.z) < p.stock.top - 0.01);
         SFX.set({ rpm: cs.rpm, flutes: cs.flutes, cls: cs.cls, cut: cutting, rapid: rap, lathe: lathe }); sndTag(cutting ? cs.cls : 'rapid'); if (cutting && cs.cls !== 'good') worst[tool.u] = cs.cls; }
       if (sim.crash) { ST.sim.crashAt = sim.crash; SFX.crash(); drawSim(last); finish(sim, true); return; }
       ST.animSegs = segs; ST.animSi = si; ST.animTool = tool; drawSim(last);
