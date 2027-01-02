@@ -1056,7 +1056,7 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     return ops;
   }
   var EDGE_STEP = { title: 'Find the edges', type: 'edgefind',
-    text: 'The edge finder is in the spindle at about 1000 RPM. Pick a side, then jog toward the block: fast on the big jog step, slower on the middle one, then the finest step until the tip kicks off-center. Record that position. Do all four sides.',
+    text: 'The edge finder is in the spindle at about 1000 RPM. Pick a side, then jog toward the block: fast on the big jog step, slower on the middle one, then the finest step until the tip kicks off-center. Record that position. Do all four sides. Or measure it the way a lot of us do on the floor: kick on one edge, zero that axis on the display, then go touch the other side. The number on the screen is the block plus one tip diameter, and half of it is your center.',
     why: 'This is a standard edge finder with a ‹5.08› mm (0.200 in) tip. There is also a bigger 0.500 in (12.7 mm) one, and you can switch to it on the controls: only the radius changes. When it kicks, the spindle center is one tip radius, ‹2.54› mm (0.100 in), away from the edge. For the CENTER of the block you don\u2019t need that: average the left and right readings and the radius cancels out. Picking up a single edge, like zeroing off a corner, you DO have to take the radius into account: off the left edge, X0 = reading + ‹2.54›; off the front edge, Y0 = reading + ‹2.54›. Forget it and every feature is off by ‹2.54›.' };
   function d1Setup() {
     var m = D1.mach;
@@ -2332,11 +2332,54 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     };
   }
 
+
+  // ================= LESSON 7: DECK IT, THEN CALL IT ZERO (learner picks the deck amount) =================
+  var DK = {
+    mm: { k: 1, bw: 60, t: 15, so: 10, boss: 50, dep: 5, em: 10, fso: 35, min: 0.05, max: 0.5, def: 0.05, rd: { xl: -248.2, xr: -188.2, yf: -126.6, yb: -66.6, zt: -306.45 }, fm: [4000, 900], e: [7000, 700] },
+    in: { k: IN, bw: 2.375, t: 0.625, so: 0.4, boss: 2, dep: 0.2, em: 0.375, fso: 1.375, min: 0.002, max: 0.02, def: 0.002, rd: { xl: -9.75, xr: -7.375, yf: -5.5, yb: -3.125, zt: -12.137 }, fm: [4000, 36], e: [7000, 28] }
+  };
+  function deckLesson(sys) {
+    var mm = sys === 'mm', d = DK[sys], k = d.k, u = function (v) { return L(v, k); }, sg = function (v) { return v < 0 ? '\u2212' + L(-v, k) : L(v, k); }, fz = function (v) { return mm ? v : v * IN; };
+    var HB = d.bw / 2, H = d.boss / 2, gx = (d.rd.xl + d.rd.xr) / 2 * k, gy = (d.rd.yf + d.rd.yb) / 2 * k, zt = d.rd.zt * k;
+    var tools = [
+      { t: 1, name: mm ? '‹50› mm face mill' : '2 in (‹50.8›) face mill', type: 'face mill', dia: (mm ? 50 : 2) * k },
+      { t: 2, name: mm ? '‹10› mm end mill' : '3/8 (‹9.525›) end mill', type: 'end mill', dia: d.em * k }
+    ];
+    return {
+      id: 'm-deck' + (mm ? '' : '-in'), mode: 'mill', name: 'Deck It, Then Call It Zero', level: 0, lesson: true, extra: true, tag: 'LESSON 7 \u00b7 SET YOUR OWN Z ZERO' + (mm ? '' : ' (INCH)'), mat: 'al',
+      blurb: 'Touch off the raw top, pick how much to deck off, and make the cut face your Z0. You choose the number.',
+      stock: { w: d.bw * k, h: d.bw * k, t: d.t * k, top: d.def * k, x0: -HB * k, y0: -HB * k }, vise: { stickout: d.so * k, jawW: (mm ? 110 : 4.5 * IN) }, tools: tools,
+      drawing: {
+        feats: [{ k: 'rect', x: -H * k, y: -H * k, w: d.boss * k, h: d.boss * k }],
+        dims: [{ d: 'h', a: [-H * k, H * k], b: [H * k, H * k], off: 8, t: R(d.boss * k) }, { d: 'v', a: [H * k, -H * k], b: [H * k, H * k], off: 8, t: R(d.boss * k) }],
+        notes: ['SQUARE BOSS ' + u(d.dep) + ' HIGH, CENTERED', 'DECK THE TOP TO CLEAN UP: ' + u(d.min) + ' TO ' + u(d.max), 'Z0 = THE DECKED TOP FACE'] },
+      target: function (x, y) { return { z: (Math.abs(x) <= H * k && Math.abs(y) <= H * k) ? 0 : -d.dep * k, care: true }; },
+      edges: function (x, y) { return Math.min(Math.abs(Math.abs(x) - H * k), Math.abs(Math.abs(y) - H * k)); },
+      steps: [
+        { title: 'Pick your deck, set the work offset', type: 'setup', deckFree: { zt: zt, min: d.min * k, max: d.max * k, def: d.def * k },
+          text: 'The block is clamped in the vise. You ran the edge finder and touched off the top. Machine readings: left edge X' + sg(d.rd.xl) + ', right edge X' + sg(d.rd.xr) + ', front edge Y' + sg(d.rd.yf) + ', back edge Y' + sg(d.rd.yb) + '. Top of the raw stock Z' + sg(d.rd.zt) + '. That top is saw cut and mill scale, so don\u2019t call it zero. YOU pick how much to deck off, anywhere from ' + u(d.min) + ' to ' + u(d.max) + '. Work zero goes in the CENTER of the block, on the face you are about to cut: G54 Z = the touch-off minus your deck amount. Enter G54 X, Y and Z.',
+          why: 'You zero on a surface you cut, not on one the saw or the mill left you. A raw top is never flat and never the same twice. Deck ' + (mm ? 'a few hundredths' : 'a couple thou') + ', call that face Z0, and every depth on the print measures from clean metal. Most days ' + u(d.def) + ' is plenty. Take more when the top is rough.',
+          ref: { g54x: gx, g54y: gy, g54z: zt - d.def * k }, keys: [['g54x', 0.02], ['g54y', 0.02], ['g54z', 0.002]] },
+        { title: 'Cut the face you called zero', type: 'face', deckFace: true,
+          text: 'Now deck it. Face the whole block: X0 \u2212' + u(HB) + ', Y0 \u2212' + u(HB) + ', ' + u(d.bw) + ' by ' + u(d.bw) + '. Z top is YOUR deck amount, because the raw top sits that far above Z0. Depth is the same number, so the cutter finishes right on Z0. One pass. T1 face mill. It takes your amount off the raw top and lands on zero.',
+          why: 'Z top tells the control where the metal starts. Depth tells it how far to go. Top minus depth has to land on zero. Then every unit after this one starts from zero at the cut face, so there is no adding up further down the program. If these don\u2019t match what you put in G54, you either cut air or take more than you planned.',
+          ref: { tool: 1, x0: -HB * k, y0: -HB * k, xlen: d.bw * k, ylen: d.bw * k, zTop: d.def * k, depth: d.def * k, depthPerPass: d.def * k, stepover: d.fso * k, rpm: d.fm[0], feed: fz(d.fm[1]) },
+          keys: [['zTop', 0.002], ['depth', 0.002]], cover: true, maxDpp: 1.0 },
+        { title: 'Profile the square', type: 'profile',
+          text: 'Square boss ' + u(d.boss) + ' by ' + u(d.boss) + ', centered (corner X\u2212' + u(H) + ' Y\u2212' + u(H) + '), OUTSIDE, radius ' + u(0) + ', ' + u(d.dep) + ' deep in two passes of ' + u(d.dep / 2) + '. T2 end mill.',
+          why: 'That ' + u(d.dep) + ' is measured from the face you decked, not from the raw top. Deck ' + u(d.min) + ' or deck ' + u(d.max) + ', the step still comes out ' + u(d.dep) + ' tall, because zero moved with the cut. Everything after the face mill starts at zero, so you read depths straight off the print with no math. That is the whole point of zeroing on a cut face.',
+          ref: { tool: 2, shape: 'rect', side: 'outside', x0: -H * k, y0: -H * k, w: d.boss * k, h: d.boss * k, r: 0, cx: 0, cy: 0, d: d.boss * k, depth: d.dep * k, depthPerPass: d.dep / 2 * k, rpm: d.e[0], feed: fz(d.e[1]) },
+          keys: [['shape'], ['side'], ['x0', 0.01], ['y0', 0.01], ['w', 0.01], ['h', 0.01], ['depth', 0.01]] }
+      ]
+    };
+  }
+
   // insert right after Lesson 4 (Holes and Threads) so the lessons read in order
   var at = P.map(function (p) { return p.id; }).indexOf('m-holes-threads-in'); at = at < 0 ? P.length : at + 1;
-  var add = [softJaws('mm'), softJaws('in'), op2('mm'), op2('in')];
+  var add = [softJaws('mm'), softJaws('in'), op2('mm'), op2('in'), deckLesson('mm'), deckLesson('in')];
   add[0].twin = add[1].id; add[1].twinOf = add[0].id; add[1].unit = 'in';
   add[2].twin = add[3].id; add[3].twinOf = add[2].id; add[3].unit = 'in';
+  add[4].twin = add[5].id; add[5].twinOf = add[4].id; add[5].unit = 'in';
   P.splice.apply(P, [at, 0].concat(add));
 })(window);
 
@@ -2826,7 +2869,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     // carry obvious stock facts so the player isn't retyping them every time
     if (step.type === 'face') { u.zTop = ''; }
     if (step.type === 'tooloff') { u.cur = ''; u.z = null; u.inc = 0; u.rec = {}; }
-    if (step.type === 'edgefind') { u.side = ''; u.mx = null; u.my = null; u.inc = 0; u.rec = {}; }
+    if (step.type === 'edgefind') { u.side = ''; u.mx = null; u.my = null; u.inc = 0; u.rec = {}; u.rzx = null; u.rzy = null; u.rkx = false; u.rky = false; }
     if (step.prefill) Object.keys(step.ref).forEach(function (k) { if (k === 'tool' || k === 'rpm' || k === 'feed') return; if (k === 'points') u.points = step.ref.points.map(function (q) { return { x: String(q.x), y: String(q.y) }; }); else u[k] = String(step.ref[k]); });
     return u;
   }
@@ -3287,6 +3330,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function openProject(p) {
     if (p.free) { p.steps = [p.steps[0]]; var sv0 = null; try { sv0 = JSON.parse(localStorage.getItem('oscSave:' + p.id) || 'null'); } catch (e) {} if (sv0 && sv0.steps) sv0.steps.forEach(function (ty, k) { if (k > 0) p.steps.push(freeStep(ty)); }); }
     ST.proj = p; ST.step = 0; ST.units = p.steps.map(blankUnit); ST.checked = p.steps.map(function () { return false; }); ST.shown = []; ST.sim = null;
+    deckApply();
     $('#home').hidden = true; $('#play').hidden = false;
     $('#pname').textContent = p.name; $('#pmode').textContent = p.mode === 'mill' ? 'CNC MILL' : 'CNC LATHE';
     var pr = $('#print'); pr.innerHTML = ''; pr.appendChild(drawPrint(p, false));
@@ -3599,6 +3643,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     if (u.side) {
       var st = efState(u);
       var dro = el('div', 'efdro');
+      var rel = el('div', 'efdro efrel'), relNote = el('div', 'efnote');
       var status = el('div', 'efst');
       var top = el('div', 'eftop');
       var zc = el('canvas', 'efzoom'); zc.width = 520; zc.height = 300; zc.setAttribute('aria-label', 'Close-up of the edge finder and the block edge'); top.appendChild(zc);
@@ -3606,6 +3651,11 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       var refresh = function () {
         var s2 = efState(u);
         dro.innerHTML = '<span>MACHINE X</span><b>' + efD(u.mx) + '</b><span>MACHINE Y</span><b>' + efD(u.my) + '</b>';
+        var rx = u.rzx == null ? null : u.mx - u.rzx, ry = u.rzy == null ? null : u.my - u.rzy, mR = ST.proj.mach.r, axn = EF_SIDES[u.side][1], rr = axn === 'x' ? rx : ry, AXN = axn.toUpperCase();
+        rel.innerHTML = '<span>ZEROED X</span><b>' + (rx == null ? '\u2014' : efD(rx)) + '</b><span>ZEROED Y</span><b>' + (ry == null ? '\u2014' : efD(ry)) + '</b>';
+        if (rr != null && u['rk' + axn] && s2.kick && Math.abs(rr) > 2 * mR + 1) relNote.textContent = 'Edge to edge the display reads ' + efD(Math.abs(rr)) + '. Take off one tip diameter (' + efD(2 * mR) + ') and the block is ' + efD(Math.abs(rr) - 2 * mR) + ' across ' + AXN + '. Half the reading is ' + efD(Math.abs(rr) / 2) + ', so the center is that far from where you zeroed: MACHINE ' + AXN + ' ' + efD(u['rz' + axn] + rr / 2) + '.';
+        else if (rr != null && !u['rk' + axn]) relNote.textContent = 'The ' + AXN + ' display was zeroed in open air. To measure the block, zero it while the tip is kicked on an edge, then touch the opposite edge.';
+        else relNote.textContent = 'Want to measure the block without the math? Kick on one edge, zero that axis, then touch the opposite edge. The display reads the distance across.';
         status.className = 'efst ' + (s2.kick ? 'kick' : s2.past ? 'past' : 'spin');
         status.textContent = s2.kick ? 'KICKED! The tip just jumped off-center. You are touching the edge.' : s2.past ? 'Too far. It already kicked and you are pushing into the part. Back off and come in slower.' : (s2.d <= efEcc() ? 'Settling. The tip is rubbing the edge and the wobble is going away. Finest jog step only, one click at a time until it kicks.' : s2.d < efSteps()[0] * 1.2 ? 'Wobbling, but close. Switch to a smaller jog step.' : 'Wobbling off-center. Not touching yet, so keep jogging toward the part.');
         drawZoom(zc, u); drawSim();
@@ -3627,6 +3677,10 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       top.appendChild(jog);
       wrap.appendChild(top);
       var row2 = el('div', 'efrow2'); row2.appendChild(dro); row2.appendChild(status); wrap.appendChild(row2);
+      var zrow = el('div', 'efrow'); zrow.appendChild(el('span', 'fl', 'Display you can zero'));
+      ['x', 'y'].forEach(function (ax) { var zb = el('button', 'btn sm', 'Zero the ' + ax.toUpperCase() + ' display here'); zb.dataset.zero = ax; zb.onclick = function () { u['rz' + ax] = ax === 'x' ? u.mx : u.my; u['rk' + ax] = !!(efState(u).kick && EF_SIDES[u.side][1] === ax); saveProgress(); refresh(); feedback([['tip', u['rk' + ax] ? ax.toUpperCase() + ' display zeroed on the edge. Now touch the opposite side and read the distance across.' : ax.toUpperCase() + ' display zeroed here. It now counts from this spot.']]); }; zrow.appendChild(zb); });
+      wrap.appendChild(zrow);
+      var row3 = el('div', 'efrow2'); row3.appendChild(rel); row3.appendChild(relNote); wrap.appendChild(row3);
       var incs = el('div', 'efrow'); incs.appendChild(el('span', 'fl', 'Jog step'));
       (U.inch ? ['0.1', '0.01', '0.001'] : ['1.0', '0.1', '0.01']).forEach(function (lbl, ix) { var b = el('button', 'btn sm' + ((u.inc || 0) === ix ? ' on' : ''), lbl); b.onclick = function () { u.inc = ix; [].forEach.call(incs.querySelectorAll('button'), function (x, k) { x.classList.toggle('on', k === ix); }); refresh(); }; incs.appendChild(b); });
       incs.appendChild(el('span', 'fl efkeys', 'Hold a jog button to keep moving. On a keyboard: arrow keys jog, 1 / 2 / 3 pick the step.'));
@@ -3958,7 +4012,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function markDot() { var d = document.querySelectorAll('#dots .dot')[ST.step]; if (d) d.classList.toggle('ok', ST.checked[ST.step]); }
   function showMe() {
     if (ST.certRun) { feedback([['warn', 'Certified run: Show me is turned off. Use I\u2019m stuck for a hint, or turn Certified mode off on the home screen.']]); return; }
-    var s = ST.proj.steps[ST.step], u = ST.units[ST.step];
+    deckApply(); var s = ST.proj.steps[ST.step], u = ST.units[ST.step];
     ST.shown = ST.shown || []; ST.shown[ST.step] = true; saveProgress();
     if (s.checklist) { u.ticks = s.checklist.map(function () { return true; }); renderStep(); return; }
     if (s.type === 'tooloff') { Object.keys(ST.proj.toolLen).forEach(function (t) { u.rec[t] = toolTouch(t); u['h' + t] = String(toolH(t)); }); renderStep(); feedback([['tip', 'Filled in. Each H is that tool\u2019s touch Z, minus the paper, minus the stock still to face off.']]); return; }
@@ -3969,7 +4023,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       if (k === 'points') u[k] = s.ref.points.map(function (q) { return { x: String(q.x), y: String(q.y) }; });
       else if (k === 'segs') u[k] = s.ref.segs.map(function (g) { return { type: g.type, z: String(g.z), d: String(g.d), r: g.r != null ? String(g.r) : '', bulge: g.bulge || 'out' }; });
       else u[k] = String(s.ref[k]); });
-    renderStep(); feedback([['tip', 'Filled in from the shop sheet. Read each number against the print so you know where it came from.']]);
+    deckApply(); renderStep(); feedback([['tip', s.deckFree ? 'Filled in with ' + Lu(s.deckFree.def) + ' to deck off. Any amount from ' + Lu(s.deckFree.min) + ' to ' + Lu(s.deckFree.max) + ' works: change G54 Z and the facing step follows it.' : 'Filled in from the shop sheet. Read each number against the print so you know where it came from.']]);
   }
   function feedback(list) {
     var fb = $('#fb'); fb.innerHTML = '';
@@ -4060,8 +4114,19 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     feedback([['hint', msg]]); if (AUTO) speak(msg);
   }
 
+  // ---------- learner-chosen deck amount (only for jobs whose setup step has deckFree) ----------
+  function deckApply() {
+    var p = ST.proj; if (!p || !p.steps) return; var si = -1; for (var i = 0; i < p.steps.length; i++) if (p.steps[i].deckFree) { si = i; break; }
+    if (si < 0) return;
+    var s = p.steps[si], df = s.deckFree, u = ST.units && ST.units[si], z = u ? num(u.g54z, NaN) : NaN, tl = 0.002 + UT();
+    var dk = isFinite(z) ? df.zt - z : NaN, ok = isFinite(dk) && dk >= df.min - tl && dk <= df.max + tl, d = ok ? Math.round(dk * 1e5) / 1e5 : df.def;
+    ST.deck = ok ? d : null; p.stock.top = d; s.ref.g54z = df.zt - d;
+    p.steps.forEach(function (q) { if (q.deckFace && q.ref) { q.ref.zTop = d; q.ref.depth = d; q.ref.depthPerPass = d; } });
+  }
+
   // ---------- checking a step ----------
   function checkUnit(i, quiet) {
+    deckApply();
     var p = ST.proj, s = p.steps[i], u = ST.units[i], errs = [], warns = [];
     if (s.type === 'info') {
       if (s.checklist) { var miss = s.checklist.filter(function (x, ix) { return !(u.ticks && u.ticks[ix]); }).length; if (miss) { if (!quiet) feedback([['err', miss + ' item' + (miss > 1 ? 's' : '') + ' still unchecked. Check the whole machine over before you run.']]); ST.checked[i] = false; markDot(); return { errs: ['checklist'], warns: [] }; } }
@@ -4110,6 +4175,16 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
         return;
       }
       var lab = labelOf(s.type, key), refv = s.ref[key], v = u[key];
+      if (s.deckFree && key === 'g54z') { var dz = num(v, NaN), dfr = s.deckFree, dtl = 0.002 + UT(); if (!isFinite(dz)) { errs.push('G54 Z is empty.'); return; } var dkk = dfr.zt - dz;
+        if (Math.abs(dkk) <= dtl) errs.push('That puts zero on the raw top, right where you touched off. Pick how much to deck off (' + Lu(dfr.min) + ' to ' + Lu(dfr.max) + ') and set G54 Z that far BELOW the touch-off: Z' + fmtL(dfr.zt, 4) + ' minus your deck amount.');
+        else if (dkk < 0) errs.push('That puts zero ABOVE the raw top, in the air. Z0 goes below the touch-off: subtract your deck amount, so the number gets more negative.');
+        else if (dkk < dfr.min - dtl) errs.push('Decking only ' + Lu(dkk) + ' is too thin to clean up a raw top. Take at least ' + Lu(dfr.min) + '.');
+        else if (dkk > dfr.max + dtl) errs.push('Decking ' + Lu(dkk) + ' is more than this job calls for. Keep it between ' + Lu(dfr.min) + ' and ' + Lu(dfr.max) + '.');
+        return; }
+      if (s.deckFace && (key === 'zTop' || key === 'depth')) { var fx = num(v, NaN); if (!isFinite(fx)) { errs.push(lab + ' is empty.'); return; }
+        if (ST.deck == null) { if (!errs.some(function (e) { return e.indexOf('work offset first') >= 0; })) errs.push('Set the work offset first. Your deck amount comes from the G54 Z you enter there.'); return; }
+        if (Math.abs(fx - refv) > tol + UT() + 1e-9) errs.push(TL(lab) + ' has to be the deck amount you chose in the work offset, ' + Lu(refv) + '. You have ' + toDisp(key, fx) + '.' + (key === 'depth' ? ' Top minus depth has to land on Z0.' : ''));
+        return; }
       if (k[2]) { var xv = num(v, NaN); if (!isFinite(xv)) { errs.push(lab + ' is empty.'); return; }
         if (Math.abs(xv - refv) > refv * k[2]) errs.push(TL(lab) + ' ' + toDisp(key, xv) + ' is ' + (xv > refv ? 'too high' : 'too low') + ' for ' + window.OSC_FIGS.MATS[p.mat].full + '. Aim for about ' + (key === 'feed' && U.inch ? trimN(refv / 25.4, 1) : refv) + '.'); return; }
       if (typeof refv === 'string') { if (v !== refv) errs.push(lab + ' should be ' + refv.toUpperCase() + '.'); return; }
@@ -4122,7 +4197,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       var ct = 0.01 + UT() * 2.5; if (!(x0 <= sb.x0 + ct && y0 <= sb.y0 + ct && x0 + xl >= sb.x0 + sb.w - ct && y0 + yl >= sb.y0 + sb.h - ct)) errs.push('The facing area has to cover the whole ' + fmtL(sb.w, 3) + ' by ' + fmtL(sb.h, 3) + ' block. With zero in the center it starts at X' + fmtL(sb.x0, 3) + ' Y' + fmtL(sb.y0, 3) + '.');
     }
     if (s.type === 'setup') {
-      if (!quiet) { var mm = errs.map(function (e) { return ['err', e]; }); if (!errs.length) mm.unshift(['ok', 'Work offset set. Zero is right in the middle of the block.']); else mm.push(['tip', 'Center = (first edge + second edge) / 2. Watch the minus signs.']); feedback(mm); }
+      if (!quiet) { var mm = errs.map(function (e) { return ['err', e]; }); if (!errs.length) mm.unshift(['ok', s.deckFree ? 'Work offset set. You are decking ' + Lu(ST.deck) + ' off the top, so Z0 is the face you are about to cut.' : 'Work offset set. Zero is right in the middle of the block.']); else mm.push(['tip', 'Center = (first edge + second edge) / 2. Watch the minus signs.']); feedback(mm); }
       ST.checked[i] = !errs.length; markDot(); return { errs: errs, warns: [] };
     }
     // cutting data and safety
