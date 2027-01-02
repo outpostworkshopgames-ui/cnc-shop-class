@@ -101,7 +101,8 @@ button{font:inherit}
 .msg.ok{background:#0f2c1b;border:1px solid var(--green);color:#c9ffe0}
 .msg.tip{background:#14202c;border:1px solid #5aa9ff;color:#d6eaff}
 .right{display:flex;flex-direction:column;gap:12px}
-.tabs{display:flex;gap:6px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:560px){.tab{padding:6px 8px;letter-spacing:.4px;font-size:11px;white-space:nowrap}.pgwrap{padding:8px 6px}.pgwrap input{width:100%;min-width:0;box-sizing:border-box;padding:6px 4px}.pgwrap td,.pgwrap th{padding:3px 3px}.pgwrap{font-size:12px}.pgwrap table.ofs{table-layout:fixed}.pgwrap table.ofs th:first-child{width:2.8em}.pgwrap table.ofs th:last-child{width:4.4em}.pgwrap table.ofs input{font-size:12px;padding:7px 2px;letter-spacing:-.3px}#toolwrap th:nth-child(3),#toolwrap td:nth-child(3),#toolwrap th:nth-child(5),#toolwrap td:nth-child(5){display:none}#toolwrap td:nth-child(2){white-space:normal}}
 .tab{background:transparent;border:1px solid var(--line);color:var(--lab);border-radius:6px;padding:6px 12px;font-weight:800;letter-spacing:1px;font-size:12px;cursor:pointer;min-height:36px}
 .tab.on{border-color:var(--accent);color:var(--accent)}
 .pgwrap{background:#020a06;border-radius:8px;padding:10px;max-height:min(60vh,560px);overflow:auto;font:13px/1.45 ui-monospace,Consolas,monospace;color:#9ff0c8}.pgwrap table{border-collapse:collapse;width:100%}.pgwrap th{text-align:left;color:var(--lab);font-weight:700;padding:4px 6px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:1px}.pgwrap td{padding:3px 6px;border-bottom:1px solid #0b2018;white-space:nowrap}.pgwrap tr.act td{background:#062417}.pgwrap tr.emp td{color:#3d6a57}.pgwrap input{width:9ch;background:#03121c;border:1px solid var(--line);border-radius:4px;color:#9ff0c8;font:inherit;padding:5px 6px}.pgwrap select{background:#03121c;border:1px solid var(--line);border-radius:4px;color:#9ff0c8;font:inherit;padding:5px 4px}.pgrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.pgrow .pl{color:var(--lab);min-width:7ch}.pgnote{color:var(--lab);font-family:system-ui,sans-serif;margin-top:10px;line-height:1.45}.pgdiff{color:#ffd166}.szbox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.szbox .fl{flex-basis:100%;white-space:pre-wrap}.szrow{flex-basis:100%;font:14px/1.5 ui-monospace,Consolas,monospace;color:#ffd166;background:#03121c;border:1px solid var(--line);border-radius:6px;padding:6px 10px;white-space:pre-wrap}.szrow.ok{color:#7dffb0;border-color:#2c8a5a}.szrow.near{color:#ffd166;border-color:#8a6d2c}.szrow.bad{color:#ff8080;border-color:#8a2c2c}.sznud{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sznud .fl{flex-basis:100%}.pgwrap tr.spin td{background:#062417;color:#7dffb0}
@@ -3472,10 +3473,10 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function renderOfs() {
     var box = $('#ofswrap'); if (!box || !ST.proj) return; box.innerHTML = '';
     if (ST.proj.mode !== 'mill') { box.appendChild(el('div', 'pgnote', 'The work offset page is for the mill lessons. Lathe offsets are set inside the lathe lessons.')); return; }
-    var si = ofsSetupIdx(), tb = el('table'), hr = el('tr'); ['OFFSET', 'X', 'Y', 'Z', ''].forEach(function (h) { hr.appendChild(el('th', null, h)); }); tb.appendChild(hr);
+    var si = ofsSetupIdx(), tb = el('table', 'ofs'), hr = el('tr'); ['', 'X', 'Y', 'Z', ''].forEach(function (h) { hr.appendChild(el('th', null, h)); }); tb.appendChild(hr);
     OFS_N.forEach(function (n) { var tr = el('tr', n === 'G54' ? 'act' : null); tr.appendChild(el('td', null, n));
       ['x', 'y', 'z'].forEach(function (ax) { var td = el('td'), inp = el('input'); inp.inputMode = 'decimal'; inp.dataset.o = n + ax; inp.value = ofsShow(ofsGet(n, ax)); inp.onchange = function () { ofsSet(n, ax, ofsRead(inp.value)); renderOfs(); }; td.appendChild(inp); tr.appendChild(td); });
-      tr.appendChild(el('td', null, n === 'G54' ? '\u2190 this job runs on it' : 'spare')); tb.appendChild(tr); });
+      tr.appendChild(el('td', null, n === 'G54' ? 'in use' : 'spare')); tb.appendChild(tr); });
     box.appendChild(tb);
     function sel(list, key, lab) { var s2 = el('select'); list.forEach(function (o) { var op = el('option', null, lab ? lab(o) : o); op.value = o; s2.appendChild(op); }); s2.value = OFS_UI[key]; s2.dataset.s = key; s2.onchange = function () { OFS_UI[key] = s2.value; renderOfs(); }; return s2; }
     // shift one number by an amount
