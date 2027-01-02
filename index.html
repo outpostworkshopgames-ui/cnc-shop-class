@@ -104,7 +104,7 @@ button{font:inherit}
 .tabs{display:flex;gap:6px}
 .tab{background:transparent;border:1px solid var(--line);color:var(--lab);border-radius:6px;padding:6px 12px;font-weight:800;letter-spacing:1px;font-size:12px;cursor:pointer;min-height:36px}
 .tab.on{border-color:var(--accent);color:var(--accent)}
-.pgwrap{background:#020a06;border-radius:8px;padding:10px;max-height:min(60vh,560px);overflow:auto;font:13px/1.45 ui-monospace,Consolas,monospace;color:#9ff0c8}.pgwrap table{border-collapse:collapse;width:100%}.pgwrap th{text-align:left;color:var(--lab);font-weight:700;padding:4px 6px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:1px}.pgwrap td{padding:3px 6px;border-bottom:1px solid #0b2018;white-space:nowrap}.pgwrap tr.act td{background:#062417}.pgwrap tr.emp td{color:#3d6a57}.pgwrap input{width:9ch;background:#03121c;border:1px solid var(--line);border-radius:4px;color:#9ff0c8;font:inherit;padding:5px 6px}.pgwrap select{background:#03121c;border:1px solid var(--line);border-radius:4px;color:#9ff0c8;font:inherit;padding:5px 4px}.pgrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.pgrow .pl{color:var(--lab);min-width:7ch}.pgnote{color:var(--lab);font-family:system-ui,sans-serif;margin-top:10px;line-height:1.45}.pgdiff{color:#ffd166}
+.pgwrap{background:#020a06;border-radius:8px;padding:10px;max-height:min(60vh,560px);overflow:auto;font:13px/1.45 ui-monospace,Consolas,monospace;color:#9ff0c8}.pgwrap table{border-collapse:collapse;width:100%}.pgwrap th{text-align:left;color:var(--lab);font-weight:700;padding:4px 6px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:1px}.pgwrap td{padding:3px 6px;border-bottom:1px solid #0b2018;white-space:nowrap}.pgwrap tr.act td{background:#062417}.pgwrap tr.emp td{color:#3d6a57}.pgwrap input{width:9ch;background:#03121c;border:1px solid var(--line);border-radius:4px;color:#9ff0c8;font:inherit;padding:5px 6px}.pgwrap select{background:#03121c;border:1px solid var(--line);border-radius:4px;color:#9ff0c8;font:inherit;padding:5px 4px}.pgrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.pgrow .pl{color:var(--lab);min-width:7ch}.pgnote{color:var(--lab);font-family:system-ui,sans-serif;margin-top:10px;line-height:1.45}.pgdiff{color:#ffd166}.szbox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.szbox .fl{flex-basis:100%;white-space:pre-wrap}.szrow{flex-basis:100%;font:14px/1.5 ui-monospace,Consolas,monospace;color:#ffd166;background:#03121c;border:1px solid var(--line);border-radius:6px;padding:6px 10px;white-space:pre-wrap}.szrow.ok{color:#7dffb0;border-color:#2c8a5a}
 #simwrap{position:relative;height:min(52vh,520px);min-height:300px}.right.docked #simwrap{height:min(34vh,330px);min-height:210px}.right.docked .ctrl,.right.docked .pbar2{display:none}#jogdock{margin-top:10px}#jogdock .efp{margin:0}.dockbtns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 #sim{width:100%;height:100%;display:block;border-radius:6px}
 #gwrap textarea{width:100%;height:min(52vh,520px);background:#060d16;border:1px solid var(--line);color:#cfe6f5;font:13px/1.4 ui-monospace,monospace;border-radius:6px;padding:8px;resize:vertical}
@@ -2377,12 +2377,53 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     };
   }
 
+
+  // ================= LESSON 8: SNEAK UP ON SIZE (test piece, measure, adjust the finish cutter) =================
+  var SN = {
+    mm: { k: 1, bw: 60, t: 15, so: 10, boss: 50, dep: 6, em: 12, err: 0.04, tol: 0.02, rd: { xl: -248.2, xr: -188.2, yf: -126.6, yb: -66.6, zt: -306.45 }, e: [6000, 650] },
+    in: { k: IN, bw: 2.375, t: 0.625, so: 0.4, boss: 2, dep: 0.25, em: 0.5, err: 0.0015, tol: 0.001, rd: { xl: -9.75, xr: -7.375, yf: -5.5, yb: -3.125, zt: -12.137 }, e: [6000, 26] }
+  };
+  function sneakLesson(sys) {
+    var mm = sys === 'mm', d = SN[sys], k = d.k, u = function (v) { return L(v, k); }, fz = function (v) { return mm ? v : v * IN; };
+    var HB = d.bw / 2, H = d.boss / 2, gx = (d.rd.xl + d.rd.xr) / 2 * k, gy = (d.rd.yf + d.rd.yb) / 2 * k, zt = d.rd.zt * k;
+    var tools = [{ t: 2, name: mm ? '‹12› mm 5-flute finishing end mill' : '1/2 (‹12.7›) 5-flute finishing end mill', type: 'end mill', dia: d.em * k, flutes: 5 }];
+    return {
+      id: 'm-sneak' + (mm ? '' : '-in'), mode: 'mill', name: 'Sneak Up on Size', level: 0, lesson: true, extra: true, tag: 'LESSON 8 \u00b7 HOLD A TIGHT SIZE' + (mm ? '' : ' (INCH)'), mat: 'al',
+      blurb: 'The print wants the boss within ' + (mm ? '0.02 mm' : 'a thou') + '. Cut a test piece, mic it, and adjust the finish cutter until it is on size.',
+      stock: { w: d.bw * k, h: d.bw * k, t: d.t * k, top: 0, x0: -HB * k, y0: -HB * k }, vise: { stickout: d.so * k, jawW: (mm ? 110 : 4.5 * IN) }, tools: tools,
+      drawing: {
+        feats: [{ k: 'rect', x: -H * k, y: -H * k, w: d.boss * k, h: d.boss * k }],
+        dims: [{ d: 'h', a: [-H * k, H * k], b: [H * k, H * k], off: 8, t: R(d.boss * k) }, { d: 'v', a: [H * k, -H * k], b: [H * k, H * k], off: 8, t: R(d.boss * k) }],
+        notes: ['SQUARE BOSS ' + u(d.boss) + ' \u00b1' + u(d.tol) + ' BOTH WAYS', u(d.dep) + ' HIGH, CENTERED', 'X0 Y0 = CENTER, Z0 = TOP'] },
+      target: function (x, y) { return { z: (Math.abs(x) <= H * k && Math.abs(y) <= H * k) ? 0 : -d.dep * k, care: true }; },
+      edges: function (x, y) { return Math.min(Math.abs(Math.abs(x) - H * k), Math.abs(Math.abs(y) - H * k)); },
+      steps: [
+        { title: 'A size you have to hold', type: 'info',
+          text: 'Read the print. The boss is ' + u(d.boss) + ' square and it has to be within ' + u(d.tol) + ' either way. T2 is your finishing end mill. It went in the tool table as ' + u(d.em) + ', because that is what it says on the shank and near enough what the tool setter read.',
+          why: 'The number in the tool table is only where you start. A cutter almost never cuts exactly the size it measures. Runout, a worn edge and the tool pushing off the wall all change what it leaves. The part is the truth, not the tool table. So you cut a test piece, measure it, and correct the cutter.' },
+        { title: 'Check the work offset', type: 'setup', prefill: true,
+          text: 'The offsets are already in from the setup. Look them over here, or open the OFFSETS tab and see the same numbers on G54. Work zero is the center of the block, on the top face.',
+          why: 'Before you chase a size, make sure you are not chasing a bad zero. If the boss came out shifted to one side, that is the work offset. If it came out the right place but the wrong size, that is the cutter. This lesson is about the second one.',
+          ref: { g54x: gx, g54y: gy, g54z: zt, safez: mm ? 25 : IN }, keys: [['g54x', 0.02], ['g54y', 0.02], ['g54z', 0.02]] },
+        { title: 'Profile the boss', type: 'profile',
+          text: 'Square boss ' + u(d.boss) + ' by ' + u(d.boss) + ', centered (corner X\u2212' + u(H) + ' Y\u2212' + u(H) + '), OUTSIDE, radius ' + u(0) + ', ' + u(d.dep) + ' deep in two passes of ' + u(d.dep / 2) + '. T2 finishing end mill.',
+          why: 'Program the size the print asks for. Do not fudge the program to make up for the cutter. The program says what the part should be, and the tool table says what the cutter really is. Keep those two jobs apart and the next job with this tool comes out right too.',
+          ref: { tool: 2, shape: 'rect', side: 'outside', x0: -H * k, y0: -H * k, w: d.boss * k, h: d.boss * k, r: 0, cx: 0, cy: 0, d: d.boss * k, depth: d.dep * k, depthPerPass: d.dep / 2 * k, rpm: d.e[0], feed: fz(d.e[1]) },
+          keys: [['shape'], ['side'], ['x0', 0.01], ['y0', 0.01], ['w', 0.01], ['h', 0.01], ['depth', 0.01]] },
+        { title: 'Test piece: cut, mic, adjust', type: 'info', sizeCheck: { t: 2, nom: d.boss * k, err: d.err * k, tol: d.tol * k },
+          text: 'Run the program on a test piece and mic the boss. If it is not on size, work out how far off it is across the boss, halve it, and put that in as a change on T2 on the TOOLS page. Then cut another test piece and measure again. Keep going until it is within ' + u(d.tol) + '.',
+          why: 'Halve it because the cutter works both sides of the boss. If the boss is ' + (mm ? '0.08 mm' : '.003') + ' fat, each side is only ' + (mm ? '0.04 mm' : '.0015') + ' fat. Put it in as a change, not a new number, so whatever was already there is kept. You only do this for the finishing cutter. A rougher leaves stock for the finisher to take, so a quick caliper check on a rougher is plenty.' }
+      ]
+    };
+  }
+
   // insert right after Lesson 4 (Holes and Threads) so the lessons read in order
   var at = P.map(function (p) { return p.id; }).indexOf('m-holes-threads-in'); at = at < 0 ? P.length : at + 1;
-  var add = [softJaws('mm'), softJaws('in'), op2('mm'), op2('in'), deckLesson('mm'), deckLesson('in')];
+  var add = [softJaws('mm'), softJaws('in'), op2('mm'), op2('in'), deckLesson('mm'), deckLesson('in'), sneakLesson('mm'), sneakLesson('in')];
   add[0].twin = add[1].id; add[1].twinOf = add[0].id; add[1].unit = 'in';
   add[2].twin = add[3].id; add[3].twinOf = add[2].id; add[3].unit = 'in';
   add[4].twin = add[5].id; add[5].twinOf = add[4].id; add[5].unit = 'in';
+  add[6].twin = add[7].id; add[7].twinOf = add[6].id; add[7].unit = 'in';
   P.splice.apply(P, [at, 0].concat(add));
 })(window);
 
@@ -3293,7 +3334,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   }
   // ---------- save your place ----------
   function saveKey() { return 'oscSave:' + (ST.proj && ST.proj.id); }
-  function saveProgress() { try { if (!ST.proj) return; localStorage.setItem(saveKey(), JSON.stringify({ steps: ST.proj.free ? ST.proj.steps.map(function (s) { return s.type; }) : undefined, step: ST.step, units: ST.units, checked: ST.checked, shown: ST.shown || [], offs: ST.offs || undefined, r: ST.proj.mach && ST.proj.mach.r, t: Date.now() })); } catch (e) {} }
+  function saveProgress() { try { if (!ST.proj) return; localStorage.setItem(saveKey(), JSON.stringify({ steps: ST.proj.free ? ST.proj.steps.map(function (s) { return s.type; }) : undefined, step: ST.step, units: ST.units, checked: ST.checked, shown: ST.shown || [], offs: ST.offs || undefined, wear: ST.wear || undefined, r: ST.proj.mach && ST.proj.mach.r, t: Date.now() })); } catch (e) {} }
   function loadProgress(p) { try { var d = JSON.parse(localStorage.getItem('oscSave:' + p.id) || 'null'); if (!d || !d.units || d.units.length !== p.steps.length) return null; return d; } catch (e) { return null; } }
   // ---------- free program: your own part ----------
   var FREE_UNITS = [['face', 'FACE', 'Face mill'], ['profile', 'PROFILE', 'Profile (line unit)'], ['pocket', 'POCKET', 'Pocket'], ['drill', 'DRILL / TAP', 'Holes'], ['bolt', 'BOLT CIRCLE', 'Bolt circle'], ['mchamfer', 'CHAMFER', 'Chamfer']];
@@ -3332,7 +3373,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   }
   function openProject(p) {
     if (p.free) { p.steps = [p.steps[0]]; var sv0 = null; try { sv0 = JSON.parse(localStorage.getItem('oscSave:' + p.id) || 'null'); } catch (e) {} if (sv0 && sv0.steps) sv0.steps.forEach(function (ty, k) { if (k > 0) p.steps.push(freeStep(ty)); }); }
-    ST.proj = p; ST.step = 0; ST.units = p.steps.map(blankUnit); ST.checked = p.steps.map(function () { return false; }); ST.shown = []; ST.offs = {}; ST.sim = null;
+    ST.proj = p; ST.step = 0; ST.units = p.steps.map(blankUnit); ST.checked = p.steps.map(function () { return false; }); ST.shown = []; ST.offs = {}; ST.wear = {}; ST.sim = null;
     deckApply();
     $('#home').hidden = true; $('#play').hidden = false;
     $('#pname').textContent = p.name; $('#pmode').textContent = p.mode === 'mill' ? 'CNC MILL' : 'CNC LATHE';
@@ -3340,13 +3381,36 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     $('#results').innerHTML = ''; $('#results').hidden = true;
     showPrintTab(false);
     ST.certRun = CERTMODE && !p.free; var sv = ST.certRun ? null : loadProgress(p), resumed = false;
-    if (sv && (sv.step > 0 || sv.checked.some(function (c) { return c; }))) { ST.units = sv.units; ST.checked = sv.checked; ST.shown = sv.shown || []; ST.offs = sv.offs || {}; ST.step = Math.min(sv.step, p.steps.length - 1); if (sv.r && p.mach) p.mach.r = sv.r; resumed = true; }
+    if (sv && (sv.step > 0 || sv.checked.some(function (c) { return c; }))) { ST.units = sv.units; ST.checked = sv.checked; ST.shown = sv.shown || []; ST.offs = sv.offs || {}; ST.wear = sv.wear || {}; ST.step = Math.min(sv.step, p.steps.length - 1); if (sv.r && p.mach) p.mach.r = sv.r; resumed = true; }
     if (p.free) applyStock();
     renderTools(); renderStep(); resetSim();
     if (resumed) { var rb0 = $('#fb'); rb0.innerHTML = ''; var m0 = el('div', 'msg tip'); m0.appendChild(document.createTextNode('Welcome back. You are on step ' + (ST.step + 1) + ', right where you left off. ')); var so0 = el('button', 'btn sm', 'Start over'); so0.onclick = function () { try { localStorage.removeItem(saveKey()); } catch (e) {} if (p.mach) p.mach.r = 2.54; openProject(p); }; m0.appendChild(so0); rb0.appendChild(m0); }
     else if (!p.free) openJob();
   }
 
+
+  // ---------- size check: a test piece you cut, measure and correct with tool wear ----------
+  function sizeFmt(mm) { var x = Math.abs(mm); return (U.inch ? trimN(x / 25.4, 4) + ' in' : String(+x.toFixed(3)) + ' mm'); }
+  function sizeRead(mm) { return U.inch ? (mm / 25.4).toFixed(4) : mm.toFixed(3); }
+  function wearOf(t) { var w = parseFloat((ST.wear || {})[t]); return isFinite(w) ? w : 0; }
+  function sizeCut(s, u) { var k = s.sizeCheck, w = wearOf(k.t); u.cuts = (u.cuts || 0) + 1; u.meas = k.nom + 2 * (k.err + w); u.measWear = w; u.hist = (u.hist || []).concat([{ n: u.cuts, m: u.meas, w: w }]).slice(-6); ST.checked[ST.step] = false; }
+  function sizeJudge(s, u) {
+    var k = s.sizeCheck, T2 = 'T' + k.t;
+    if (!u.cuts) return { ok: false, msg: 'Cut a test piece and mic it first.' };
+    if (Math.abs(wearOf(k.t) - u.measWear) > 1e-7) return { ok: false, msg: 'You changed ' + T2 + ' since the last test piece. Cut another one and measure it, so you know what that change did.' };
+    var dlt = u.meas - k.nom;
+    if (Math.abs(dlt) <= k.tol + 1e-7) return u.cuts < 2 ? { ok: true, msg: 'On size first try.' } : { ok: true, msg: 'On size: ' + sizeRead(u.meas) + '. The correction lives on ' + T2 + ' now, so the next job that uses this cutter starts out right. Leave the rougher alone. It leaves stock for this cutter, so a caliper check on it is plenty.' };
+    if (dlt > 0) return { ok: false, msg: 'It mics ' + sizeRead(u.meas) + '. That is ' + sizeFmt(dlt) + ' fat across the boss. The cutter works both sides, so each side is ' + sizeFmt(dlt / 2) + ' fat. On the TOOLS tab, add \u2212' + sizeFmt(dlt / 2).replace(/ (in|mm)$/, '') + ' to ' + T2 + ' as a change, then cut another test piece.' };
+    return { ok: false, msg: 'It mics ' + sizeRead(u.meas) + '. That is ' + sizeFmt(dlt) + ' UNDER. You took too much off. If you typed the whole error and not half of it, that is why: the cutter is on both sides. Add ' + sizeFmt(-dlt / 2).replace(/ (in|mm)$/, '') + ' back on the TOOLS tab and cut again. On a real part this one is scrap, which is why you sneak up on it with a test piece.' };
+  }
+  function sizePanel(form, s, u) {
+    var k = s.sizeCheck, box = el('div', 'szbox');
+    var b = el('button', 'btn primary', u.cuts ? 'Cut another test piece and mic it' : 'Cut a test piece and mic it'); b.id = 'szCut'; b.onclick = function () { sizeCut(s, u); saveProgress(); renderStep(); markDot(); }; box.appendChild(b);
+    var bt = el('button', 'btn', 'Open the TOOLS page'); bt.id = 'szTools'; bt.onclick = function () { $('#tabTool').click(); var tw = $('#toolwrap'); if (tw && tw.scrollIntoView) tw.scrollIntoView({ block: 'nearest' }); }; box.appendChild(bt);
+    box.appendChild(el('div', 'fl', 'PRINT: ' + sizeRead(k.nom) + ' \u00b1' + sizeRead(k.tol) + '     T' + k.t + ' CHANGE ON FILE: ' + (wearOf(k.t) === 0 ? '0' : (wearOf(k.t) < 0 ? '\u2212' : '+') + sizeRead(Math.abs(wearOf(k.t))))));
+    (u.hist || []).forEach(function (h) { var d = h.m - k.nom, ok = Math.abs(d) <= k.tol + 1e-7; box.appendChild(el('div', 'szrow' + (ok ? ' ok' : ''), 'Test piece ' + h.n + ':  boss mics ' + sizeRead(h.m) + (ok ? '   on size' : '   ' + sizeRead(Math.abs(d)) + (d > 0 ? ' over' : ' under')))); });
+    form.appendChild(box);
+  }
   // ---------- OFFSETS page: G54 to G59, look, change, shift, copy and compare ----------
   var OFS_N = ['G54', 'G55', 'G56', 'G57', 'G58', 'G59'], OFS_UI = { sh: 'G54', ax: 'z', from: 'G54', to: 'G55', a: 'G54', b: 'G55' };
   function ofsSetupIdx() { var p = ST.proj, k = -1; if (!p) return -1; p.steps.forEach(function (s, i) { if (k < 0 && s.type === 'setup') k = i; }); return k; }
@@ -3378,17 +3442,28 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     box.appendChild(el('div', 'pgnote', (si >= 0 ? 'G54 here is the same G54 you enter in the setup step. Change it in either place and the other follows. ' : 'This lesson has no setup step, so these are yours to use as a scratch pad. ') + 'G55 to G59 are spares. A common habit: before you redo an offset you do not trust, copy it into a spare, set G54 again, then compare the two to see how far off you were. Numbers are machine coordinates in ' + (U.inch ? 'inches' : 'mm') + '.'));
   }
   // ---------- TOOLS page: pockets 1 to 20 ----------
+  var TOOL_UI = { t: '' };
   function renderToolPage() {
     var box = $('#toolwrap'); if (!box || !ST.proj) return; box.innerHTML = ''; var p = ST.proj;
     var by = {}; (p.tools || []).forEach(function (t) { by[t.t] = t; });
     var lens = {}, hasLen = false; (ST.units || []).forEach(function (u, i) { if (p.steps[i] && p.steps[i].type === 'tooloff') { hasLen = true; Object.keys(u).forEach(function (k) { var m = /^h(\d+)$/.exec(k); if (m && u[k] !== '' && u[k] != null) lens[m[1]] = u[k]; }); } });
-    var tb = el('table'), hr = el('tr'); ['TOOL', 'WHAT IS IN THE POCKET', 'TYPE', 'DIA', 'FLUTES', 'LENGTH'].forEach(function (h) { hr.appendChild(el('th', null, h)); }); tb.appendChild(hr);
+    var tb = el('table'), hr = el('tr'); var mill = p.mode === 'mill'; ['TOOL', 'WHAT IS IN THE POCKET', 'TYPE', 'DIA', 'FLUTES', 'LENGTH'].concat(mill ? ['CHANGE / SIDE'] : []).forEach(function (h) { hr.appendChild(el('th', null, h)); }); tb.appendChild(hr);
     for (var n = 1; n <= 20; n++) { var t = by[n], tr = el('tr', t ? null : 'emp'); tr.appendChild(el('td', null, 'T' + n));
-      if (!t) { tr.appendChild(el('td', null, 'empty')); tr.appendChild(el('td', null, '')); tr.appendChild(el('td', null, '')); tr.appendChild(el('td', null, '')); tr.appendChild(el('td', null, '')); }
+      if (!t) { tr.appendChild(el('td', null, 'empty')); tr.appendChild(el('td', null, '')); tr.appendChild(el('td', null, '')); tr.appendChild(el('td', null, '')); tr.appendChild(el('td', null, '')); if (mill) tr.appendChild(el('td', null, '')); }
       else { var dia = parseFloat(t.dia); tr.appendChild(el('td', null, T(t.name))); tr.appendChild(el('td', null, t.type || '')); tr.appendChild(el('td', null, isFinite(dia) ? (p.mode === 'mill' ? ofsShow(String(dia)) : String(dia)) : '')); tr.appendChild(el('td', null, t.flutes != null ? String(t.flutes) : ''));
-        tr.appendChild(el('td', null, lens[n] != null ? toDisp('h', lens[n]) : (hasLen ? 'not measured' : '\u2014'))); }
+        tr.appendChild(el('td', null, lens[n] != null ? toDisp('h', lens[n]) : (hasLen ? 'not measured' : '\u2014')));
+        if (mill) { var wv = wearOf(n), wtd = el('td', null, wv === 0 ? '0' : (wv < 0 ? '\u2212' : '+') + sizeRead(Math.abs(wv))); wtd.dataset.w = String(n); tr.appendChild(wtd); } }
       tb.appendChild(tr); }
     box.appendChild(tb);
+    if (mill && (p.tools || []).length) {
+      var tl = p.tools.map(function (x) { return String(x.t); }); if (tl.indexOf(String(TOOL_UI.t)) < 0) TOOL_UI.t = tl[0];
+      var ar = el('div', 'pgrow'); ar.appendChild(el('span', 'pl', 'ADJUST')); var ts = el('select'); tl.forEach(function (o) { var op = el('option', null, 'T' + o); op.value = o; ts.appendChild(op); }); ts.value = String(TOOL_UI.t); ts.id = 'wearT'; ts.onchange = function () { TOOL_UI.t = ts.value; }; ar.appendChild(ts);
+      ar.appendChild(el('span', null, 'by')); var wa = el('input'); wa.inputMode = 'decimal'; wa.id = 'wearAmt'; wa.placeholder = U.inch ? '-.0015' : '-0.04'; ar.appendChild(wa);
+      var wb = el('button', 'btn sm', 'Add it in'); wb.id = 'wearAdd'; wb.onclick = function () { var dv = parseFloat(ofsRead(wa.value)); if (!isFinite(dv)) return; ST.wear = ST.wear || {}; ST.wear[ts.value] = +(wearOf(ts.value) + dv).toFixed(6); saveProgress(); renderToolPage(); var cs = ST.proj.steps[ST.step]; if (cs && cs.sizeCheck) renderStep(); }; ar.appendChild(wb);
+      var wz = el('button', 'btn sm', 'Clear it'); wz.id = 'wearZero'; wz.onclick = function () { ST.wear = ST.wear || {}; ST.wear[ts.value] = 0; saveProgress(); renderToolPage(); var cs = ST.proj.steps[ST.step]; if (cs && cs.sizeCheck) renderStep(); }; ar.appendChild(wz);
+      box.appendChild(ar);
+      box.appendChild(el('div', 'pgnote', 'CHANGE / SIDE is a correction to what that cutter really leaves, per side. Minus makes an outside shape smaller. Add it in puts your amount on top of what is already there, so nothing gets wiped. It is far too small to see in the picture. It shows up when you measure the part, in the Sneak Up on Size lesson.'));
+    }
     box.appendChild(el('div', 'pgnote', 'Check this page before you run: is the tool the program calls really in that pocket, and is the diameter what you think it is. ' + (hasLen ? 'Lengths fill in as you measure each tool in the tool length step.' : 'This lesson does not have you measure tool lengths, so that column stays blank.') + ' Sizes are in ' + (U.inch ? 'inches' : 'mm') + '.'));
   }
   function renderTools() {
@@ -3408,11 +3483,12 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     $('#stext').textContent = TP(txt); $('#swhy').textContent = TP(s.why);
     document.querySelectorAll('.pulse').forEach(function (e) { e.classList.remove('pulse'); });
     (s.hl || []).forEach(function (q) { var e = $(q); if (e) e.classList.add('pulse'); });
-    $('#btnCheck').hidden = s.type === 'info' && !s.checklist; $('#btnShow').hidden = (s.type === 'info' && !s.checklist) || !!ST.certRun; $('#btnHint').hidden = s.type === 'info' && !s.checklist;
+    var plainInfo = s.type === 'info' && !s.checklist && !s.sizeCheck; $('#btnCheck').hidden = plainInfo; $('#btnShow').hidden = plainInfo || !!ST.certRun; $('#btnHint').hidden = plainInfo;
     document.querySelectorAll('#print .hlt').forEach(function (e) { e.classList.remove('hlt'); });
     var form = $('#form'); form.innerHTML = '';
     if (p.free) { setTimeout(freeDrawing, 0); }
     if (s.figure) form.appendChild(figure(s.figure));
+    if (s.sizeCheck) sizePanel(form, s, u);
     if (s.checklist) { u.ticks = u.ticks || []; var cl = el('div', 'chk'); s.checklist.forEach(function (item, ix) { var r = el('label', 'chkrow' + (u.ticks[ix] ? ' on' : '')); var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!u.ticks[ix]; cb.onchange = function () { u.ticks[ix] = cb.checked; r.classList.toggle('on', cb.checked); ST.checked[ST.step] = false; markDot(); }; r.appendChild(cb); r.appendChild(el('span', null, item)); cl.appendChild(r); }); form.appendChild(cl); }
     var dock = $('#jogdock'), docked = s.type === 'edgefind' || s.type === 'tooloff';
     if (dock) { dock.innerHTML = ''; dock.hidden = !docked; document.querySelector('.right').classList.toggle('docked', docked); }
@@ -4063,6 +4139,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     deckApply(); var s = ST.proj.steps[ST.step], u = ST.units[ST.step];
     ST.shown = ST.shown || []; ST.shown[ST.step] = true; saveProgress();
     if (s.checklist) { u.ticks = s.checklist.map(function () { return true; }); renderStep(); return; }
+    if (s.sizeCheck) { var sk = s.sizeCheck; if (!u.cuts) sizeCut(s, u); ST.wear = ST.wear || {}; ST.wear[sk.t] = -sk.err; sizeCut(s, u); saveProgress(); renderStep(); feedback([['tip', 'Done for you: the first test piece came out ' + sizeFmt(2 * sk.err) + ' fat across the boss, so half of that, ' + sizeFmt(sk.err) + ', came off T' + sk.t + ' on the TOOLS page as a minus change. The second test piece is on size.']]); return; }
     if (s.type === 'tooloff') { Object.keys(ST.proj.toolLen).forEach(function (t) { u.rec[t] = toolTouch(t); u['h' + t] = String(toolH(t)); }); renderStep(); feedback([['tip', 'Filled in. Each H is that tool\u2019s touch Z, minus the paper, minus the stock still to face off.']]); return; }
     if (s.type === 'edgefind' && u.method === 'probe') { u.rec = probeWant(); renderStep(); feedback([['tip', 'Filled in the four probe readings. With a probe they are the actual edges, because the control already allows for the ball size.']]); return; }
     if (s.type === 'edgefind') { var m = ST.proj.mach; u.rec = { left: m.xl - m.r, right: m.xr + m.r, front: m.yf - m.r, back: m.yb + m.r }; renderStep(); feedback([['tip', 'Filled in the four kick positions. Notice each one is one tip radius (' + Lu(ST.proj.mach.r) + ') outside the block edge.']]); return; }
@@ -4148,7 +4225,8 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function hint() {
     var p = ST.proj, s = p.steps[ST.step], u = ST.units[ST.step]; ST.hintLv = ST.hintLv || {}; var lv = (ST.hintLv[ST.step] || 0) + 1; ST.hintLv[ST.step] = lv;
     var msg;
-    if (s.type === 'info') msg = s.checklist ? 'Tap every box in the list, then Next step.' : 'Nothing to fill in here. Read it (or tap Listen), then Next step.';
+    if (s.type === 'info' && s.sizeCheck) msg = lv === 1 ? 'Cut a test piece and read the mic. How far is it from the print size?' : 'Take how far off it is across the boss and halve it. On the TOOLS tab, pick T' + s.sizeCheck.t + ', type that amount with a minus if the boss is fat, and Add it in. Then cut another test piece.';
+    else if (s.type === 'info') msg = s.checklist ? 'Tap every box in the list, then Next step.' : 'Nothing to fill in here. Read it (or tap Listen), then Next step.';
     else if (s.type === 'edgefind') msg = lv === 1 ? 'Tap LEFT. Use X+ on the big step until it says close, then the middle step, then the finest step until it says KICKED. Tap Record. Then do RIGHT (X\u2212), FRONT (Y+) and BACK (Y\u2212).' : 'Stuck on a side? If it says too far, tap the opposite direction once and switch to a finer step. Or tap Show me.';
     else if (s.type === 'tooloff') msg = lv === 1 ? 'Load T1. Tap Z\u2212 down on the big step until it says close, then smaller steps until the paper drags. Record it. Do the same for T2 and T3.' : 'Each H = that tool\u2019s touch Z minus ' + Lu(p.feeler) + ' (the paper) minus ' + Lu(p.stock.top) + ' (the facing stock). Example: touch Z\u2212250.000 gives H\u2212251.150 in mm.';
     else {
@@ -4176,6 +4254,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   function checkUnit(i, quiet) {
     deckApply();
     var p = ST.proj, s = p.steps[i], u = ST.units[i], errs = [], warns = [];
+    if (s.type === 'info' && s.sizeCheck) { var zr = sizeJudge(s, u); if (!quiet) feedback([[zr.ok ? 'ok' : 'err', zr.msg]]); ST.checked[i] = zr.ok; markDot(); return { errs: zr.ok ? [] : ['size'], warns: [] }; }
     if (s.type === 'info') {
       if (s.checklist) { var miss = s.checklist.filter(function (x, ix) { return !(u.ticks && u.ticks[ix]); }).length; if (miss) { if (!quiet) feedback([['err', miss + ' item' + (miss > 1 ? 's' : '') + ' still unchecked. Check the whole machine over before you run.']]); ST.checked[i] = false; markDot(); return { errs: ['checklist'], warns: [] }; } }
       if (!quiet) feedback([['ok', 'Got it. On to the next step.']]); ST.checked[i] = true; markDot(); return { errs: [], warns: [] }; }
@@ -5188,7 +5267,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     if (!SPEECH) { $('#btnListen').hidden = true; $('.autor').hidden = true; }
     $('#btnShow').onclick = showMe;
     $('#btnPrev').onclick = function () { if (ST.step > 0) { ST.step--; renderStep(); } };
-    $('#btnNext').onclick = function () { var cs = ST.proj.steps[ST.step]; var r = checkUnit(ST.step, cs.type === 'info' && !cs.checklist); if (r.errs.length) return; if (ST.step < ST.proj.steps.length - 1) { ST.step++; renderStep(); } else feedback([['ok', 'All steps set. Hit CYCLE START and watch it cut.']]); };
+    $('#btnNext').onclick = function () { var cs = ST.proj.steps[ST.step]; var r = checkUnit(ST.step, cs.type === 'info' && !cs.checklist && !cs.sizeCheck); if (r.errs.length) return; if (ST.step < ST.proj.steps.length - 1) { ST.step++; renderStep(); } else feedback([['ok', 'All steps set. Hit CYCLE START and watch it cut.']]); };
     $('#btnStart').onclick = cycleStart;
     var bp = $('#btnPath'); if (bp) bp.onclick = function () { ST.showPath = !ST.showPath; bp.classList.toggle('on', !!ST.showPath); bp.textContent = ST.showPath ? 'Hide tool path' : 'Show tool path'; if (ST.showPath && ST.proj && ST.proj.mode !== 'mill') feedback([['tip', 'The tool path view is for the mill right now. On the lathe, run Cycle Start and watch the tool.']]); drawSim(); };
     var sb2 = $('#btnSnd'); if (sb2) { var sl = function () { sb2.textContent = SFX.on ? '\uD83D\uDD0A Sound on' : '\uD83D\uDD07 Sound off'; }; sl(); sb2.onclick = function () { SFX.toggle(); sl(); }; }
