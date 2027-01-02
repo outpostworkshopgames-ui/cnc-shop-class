@@ -104,6 +104,7 @@ button{font:inherit}
 .tabs{display:flex;gap:6px}
 .tab{background:transparent;border:1px solid var(--line);color:var(--lab);border-radius:6px;padding:6px 12px;font-weight:800;letter-spacing:1px;font-size:12px;cursor:pointer;min-height:36px}
 .tab.on{border-color:var(--accent);color:var(--accent)}
+.pgwrap{background:#020a06;border-radius:8px;padding:10px;max-height:min(60vh,560px);overflow:auto;font:13px/1.45 ui-monospace,Consolas,monospace;color:#9ff0c8}.pgwrap table{border-collapse:collapse;width:100%}.pgwrap th{text-align:left;color:var(--lab);font-weight:700;padding:4px 6px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:1px}.pgwrap td{padding:3px 6px;border-bottom:1px solid #0b2018;white-space:nowrap}.pgwrap tr.act td{background:#062417}.pgwrap tr.emp td{color:#3d6a57}.pgwrap input{width:9ch;background:#03121c;border:1px solid var(--line);border-radius:4px;color:#9ff0c8;font:inherit;padding:5px 6px}.pgwrap select{background:#03121c;border:1px solid var(--line);border-radius:4px;color:#9ff0c8;font:inherit;padding:5px 4px}.pgrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.pgrow .pl{color:var(--lab);min-width:7ch}.pgnote{color:var(--lab);font-family:system-ui,sans-serif;margin-top:10px;line-height:1.45}.pgdiff{color:#ffd166}
 #simwrap{position:relative;height:min(52vh,520px);min-height:300px}.right.docked #simwrap{height:min(34vh,330px);min-height:210px}.right.docked .ctrl,.right.docked .pbar2{display:none}#jogdock{margin-top:10px}#jogdock .efp{margin:0}.dockbtns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 #sim{width:100%;height:100%;display:block;border-radius:6px}
 #gwrap textarea{width:100%;height:min(52vh,520px);background:#060d16;border:1px solid var(--line);color:#cfe6f5;font:13px/1.4 ui-monospace,monospace;border-radius:6px;padding:8px;resize:vertical}
@@ -150,9 +151,11 @@ button{font:inherit}
     </div>
     <div class="right">
       <div class="box">
-        <div class="bt"><span class="tabs"><button class="tab on" id="tabSim">SIMULATION</button><button class="tab" id="tabProg">PROGRAM</button><button class="tab" id="tabG">G-CODE</button></span></div>
+        <div class="bt"><span class="tabs"><button class="tab on" id="tabSim">SIMULATION</button><button class="tab" id="tabProg">PROGRAM</button><button class="tab" id="tabG">G-CODE</button><button class="tab" id="tabOfs">OFFSETS</button><button class="tab" id="tabTool">TOOLS</button></span></div>
         <div id="simwrap"><canvas id="sim"></canvas><div id="sndTag" class="sndtag" hidden></div></div>
         <div id="convwrap" hidden></div>
+        <div id="ofswrap" class="pgwrap" hidden></div>
+        <div id="toolwrap" class="pgwrap" hidden></div>
         <div id="jogdock" hidden></div>
         <div id="gwrap" hidden><div class="ctlrow"><label class="fl">Control <select id="ctlSel"></select></label><button class="btn sm" id="btnNc">Download .nc</button></div><div class="fl" id="ctlNote"></div><textarea id="gtext" readonly spellcheck="false"></textarea></div>
         <div class="pbar2"><div id="prog"></div></div>
@@ -3211,7 +3214,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     side: 'Like the LINE units on a Mazak. OUTSIDE (LINE OUT) rides outside the line, for a boss. INSIDE (LINE IN) rides inside it, for a hole or pocket wall. ON THE LINE (LINE CTR) puts the tool center right on the line, for engraving, chamfering or a slot as wide as the tool. LEFT and RIGHT (LINE LFT / LINE RGT) are measured looking in the direction the tool travels. This path runs clockwise, so LEFT ends up outside and RIGHT ends up inside. The control offsets the tool by its radius for you.',
     safez: 'The height the tool rapids at between moves and features, above Z0 (the finished top). On a Mazak this is the INITIAL-Z in the common unit. A few millimeters (a couple tenths of an inch) is fine on a clean vise job. Raise it, an inch or two, if clamps, bolts or a tall vise jaw stick up above the part, or the tool will rapid right into them.',
     bcd: 'Bolt circle diameter: the BC number on the print. The holes sit on a circle this big.', holes: 'How many holes on the bolt circle.', startAngle: 'Angle of the first hole. 0\u00b0 is straight to the right, counting counterclockwise.',
-    g54x: 'Where X0 is, in machine coordinates. That is the number the control stores in G54.', g54y: 'Where Y0 is, in machine coordinates.', g54z: 'This shop sets Z per tool with H offsets, so G54 Z stays 0.',
+    g54x: 'Where X0 is, in machine coordinates. That is the number the control stores in G54.', g54y: 'Where Y0 is, in machine coordinates.', g54z: 'This shop sets Z per tool with H offsets, so G54 Z stays 0. A Mazatrol shop does it the other way: Z zero goes in the work offset along with X and Y, on the WPC line of the program.',
     startDia: 'The diameter of the bar before this cut.', dia: 'The finished diameter on the print.', length: 'How long the turned diameter is, from the face toward the chuck.',
     zStart: 'Where the cut starts in Z. Z0 is the finished face of the part; toward the chuck is negative.', zEnd: 'Where the facing stops in Z.', z: 'The Z position of the edge or wall, measured from Z0 on the face.',
     doc: 'Depth of cut per side: how much comes off the radius each pass. The diameter shrinks by twice this.', finish: 'Material left on for the finish pass, so the last cut is light and clean.',
@@ -3290,7 +3293,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   }
   // ---------- save your place ----------
   function saveKey() { return 'oscSave:' + (ST.proj && ST.proj.id); }
-  function saveProgress() { try { if (!ST.proj) return; localStorage.setItem(saveKey(), JSON.stringify({ steps: ST.proj.free ? ST.proj.steps.map(function (s) { return s.type; }) : undefined, step: ST.step, units: ST.units, checked: ST.checked, shown: ST.shown || [], r: ST.proj.mach && ST.proj.mach.r, t: Date.now() })); } catch (e) {} }
+  function saveProgress() { try { if (!ST.proj) return; localStorage.setItem(saveKey(), JSON.stringify({ steps: ST.proj.free ? ST.proj.steps.map(function (s) { return s.type; }) : undefined, step: ST.step, units: ST.units, checked: ST.checked, shown: ST.shown || [], offs: ST.offs || undefined, r: ST.proj.mach && ST.proj.mach.r, t: Date.now() })); } catch (e) {} }
   function loadProgress(p) { try { var d = JSON.parse(localStorage.getItem('oscSave:' + p.id) || 'null'); if (!d || !d.units || d.units.length !== p.steps.length) return null; return d; } catch (e) { return null; } }
   // ---------- free program: your own part ----------
   var FREE_UNITS = [['face', 'FACE', 'Face mill'], ['profile', 'PROFILE', 'Profile (line unit)'], ['pocket', 'POCKET', 'Pocket'], ['drill', 'DRILL / TAP', 'Holes'], ['bolt', 'BOLT CIRCLE', 'Bolt circle'], ['mchamfer', 'CHAMFER', 'Chamfer']];
@@ -3329,7 +3332,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
   }
   function openProject(p) {
     if (p.free) { p.steps = [p.steps[0]]; var sv0 = null; try { sv0 = JSON.parse(localStorage.getItem('oscSave:' + p.id) || 'null'); } catch (e) {} if (sv0 && sv0.steps) sv0.steps.forEach(function (ty, k) { if (k > 0) p.steps.push(freeStep(ty)); }); }
-    ST.proj = p; ST.step = 0; ST.units = p.steps.map(blankUnit); ST.checked = p.steps.map(function () { return false; }); ST.shown = []; ST.sim = null;
+    ST.proj = p; ST.step = 0; ST.units = p.steps.map(blankUnit); ST.checked = p.steps.map(function () { return false; }); ST.shown = []; ST.offs = {}; ST.sim = null;
     deckApply();
     $('#home').hidden = true; $('#play').hidden = false;
     $('#pname').textContent = p.name; $('#pmode').textContent = p.mode === 'mill' ? 'CNC MILL' : 'CNC LATHE';
@@ -3337,18 +3340,63 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     $('#results').innerHTML = ''; $('#results').hidden = true;
     showPrintTab(false);
     ST.certRun = CERTMODE && !p.free; var sv = ST.certRun ? null : loadProgress(p), resumed = false;
-    if (sv && (sv.step > 0 || sv.checked.some(function (c) { return c; }))) { ST.units = sv.units; ST.checked = sv.checked; ST.shown = sv.shown || []; ST.step = Math.min(sv.step, p.steps.length - 1); if (sv.r && p.mach) p.mach.r = sv.r; resumed = true; }
+    if (sv && (sv.step > 0 || sv.checked.some(function (c) { return c; }))) { ST.units = sv.units; ST.checked = sv.checked; ST.shown = sv.shown || []; ST.offs = sv.offs || {}; ST.step = Math.min(sv.step, p.steps.length - 1); if (sv.r && p.mach) p.mach.r = sv.r; resumed = true; }
     if (p.free) applyStock();
     renderTools(); renderStep(); resetSim();
     if (resumed) { var rb0 = $('#fb'); rb0.innerHTML = ''; var m0 = el('div', 'msg tip'); m0.appendChild(document.createTextNode('Welcome back. You are on step ' + (ST.step + 1) + ', right where you left off. ')); var so0 = el('button', 'btn sm', 'Start over'); so0.onclick = function () { try { localStorage.removeItem(saveKey()); } catch (e) {} if (p.mach) p.mach.r = 2.54; openProject(p); }; m0.appendChild(so0); rb0.appendChild(m0); }
     else if (!p.free) openJob();
+  }
+
+  // ---------- OFFSETS page: G54 to G59, look, change, shift, copy and compare ----------
+  var OFS_N = ['G54', 'G55', 'G56', 'G57', 'G58', 'G59'], OFS_UI = { sh: 'G54', ax: 'z', from: 'G54', to: 'G55', a: 'G54', b: 'G55' };
+  function ofsSetupIdx() { var p = ST.proj, k = -1; if (!p) return -1; p.steps.forEach(function (s, i) { if (k < 0 && s.type === 'setup') k = i; }); return k; }
+  function ofsGet(n, ax) { var si = ofsSetupIdx(); if (n === 'G54' && si >= 0) { var v = ST.units[si]['g54' + ax]; return v == null ? '' : v; } var o = (ST.offs || {})[n]; return o && o[ax] != null ? o[ax] : ''; }
+  function ofsSet(n, ax, v) { var si = ofsSetupIdx(); if (n === 'G54' && si >= 0) { ST.units[si]['g54' + ax] = v; ST.checked[si] = false; var d = document.querySelectorAll('#dots .dot')[si]; if (d) d.classList.remove('ok'); if (si === ST.step) renderStep(); }
+    else { ST.offs = ST.offs || {}; ST.offs[n] = ST.offs[n] || {}; ST.offs[n][ax] = v; } saveProgress(); }
+  function ofsShow(v) { if (v === '' || v == null) return ''; var x = parseFloat(v); if (!isFinite(x)) return ''; return U.inch ? trimN(x / 25.4, 4) : String(+x.toFixed(3)); }
+  function ofsRead(t) { var x = parseFloat(t); if (!isFinite(x)) return ''; return String(U.inch ? x * 25.4 : x); }
+  function renderOfs() {
+    var box = $('#ofswrap'); if (!box || !ST.proj) return; box.innerHTML = '';
+    if (ST.proj.mode !== 'mill') { box.appendChild(el('div', 'pgnote', 'The work offset page is for the mill lessons. Lathe offsets are set inside the lathe lessons.')); return; }
+    var si = ofsSetupIdx(), tb = el('table'), hr = el('tr'); ['OFFSET', 'X', 'Y', 'Z', ''].forEach(function (h) { hr.appendChild(el('th', null, h)); }); tb.appendChild(hr);
+    OFS_N.forEach(function (n) { var tr = el('tr', n === 'G54' ? 'act' : null); tr.appendChild(el('td', null, n));
+      ['x', 'y', 'z'].forEach(function (ax) { var td = el('td'), inp = el('input'); inp.inputMode = 'decimal'; inp.dataset.o = n + ax; inp.value = ofsShow(ofsGet(n, ax)); inp.onchange = function () { ofsSet(n, ax, ofsRead(inp.value)); renderOfs(); }; td.appendChild(inp); tr.appendChild(td); });
+      tr.appendChild(el('td', null, n === 'G54' ? '\u2190 this job runs on it' : 'spare')); tb.appendChild(tr); });
+    box.appendChild(tb);
+    function sel(list, key, lab) { var s2 = el('select'); list.forEach(function (o) { var op = el('option', null, lab ? lab(o) : o); op.value = o; s2.appendChild(op); }); s2.value = OFS_UI[key]; s2.dataset.s = key; s2.onchange = function () { OFS_UI[key] = s2.value; renderOfs(); }; return s2; }
+    // shift one number by an amount
+    var r1 = el('div', 'pgrow'); r1.appendChild(el('span', 'pl', 'SHIFT')); r1.appendChild(sel(OFS_N, 'sh')); r1.appendChild(sel(['x', 'y', 'z'], 'ax', function (a) { return a.toUpperCase(); }));
+    r1.appendChild(el('span', null, 'by')); var amt = el('input'); amt.inputMode = 'decimal'; amt.placeholder = U.inch ? '.100' : '2.5'; amt.id = 'ofsAmt'; r1.appendChild(amt);
+    var bAdd = el('button', 'btn sm', 'Add it in'); bAdd.id = 'ofsAdd'; bAdd.onclick = function () { var d = parseFloat(ofsRead(amt.value)), cur = parseFloat(ofsGet(OFS_UI.sh, OFS_UI.ax)); if (!isFinite(d)) return; if (!isFinite(cur)) cur = 0; ofsSet(OFS_UI.sh, OFS_UI.ax, String(+(cur + d).toFixed(5))); renderOfs(); }; r1.appendChild(bAdd); box.appendChild(r1);
+    // copy one offset into another
+    var r2 = el('div', 'pgrow'); r2.appendChild(el('span', 'pl', 'COPY')); r2.appendChild(sel(OFS_N, 'from')); r2.appendChild(el('span', null, 'into')); r2.appendChild(sel(OFS_N, 'to'));
+    var bCp = el('button', 'btn sm', 'Copy'); bCp.id = 'ofsCopy'; bCp.onclick = function () { if (OFS_UI.from === OFS_UI.to) return; ['x', 'y', 'z'].forEach(function (ax) { ofsSet(OFS_UI.to, ax, ofsGet(OFS_UI.from, ax)); }); renderOfs(); }; r2.appendChild(bCp); box.appendChild(r2);
+    // difference between two
+    var r3 = el('div', 'pgrow'); r3.appendChild(el('span', 'pl', 'COMPARE')); r3.appendChild(sel(OFS_N, 'a')); r3.appendChild(el('span', null, 'minus')); r3.appendChild(sel(OFS_N, 'b'));
+    var df = ['x', 'y', 'z'].map(function (ax) { var a = parseFloat(ofsGet(OFS_UI.a, ax)), b = parseFloat(ofsGet(OFS_UI.b, ax)); return ax.toUpperCase() + ' ' + (isFinite(a) && isFinite(b) ? ofsShow(String(a - b)) || '0' : '--'); }).join('    ');
+    var ds = el('span', 'pgdiff', df); ds.id = 'ofsDiff'; r3.appendChild(ds); box.appendChild(r3);
+    box.appendChild(el('div', 'pgnote', (si >= 0 ? 'G54 here is the same G54 you enter in the setup step. Change it in either place and the other follows. ' : 'This lesson has no setup step, so these are yours to use as a scratch pad. ') + 'G55 to G59 are spares. A common habit: before you redo an offset you do not trust, copy it into a spare, set G54 again, then compare the two to see how far off you were. Numbers are machine coordinates in ' + (U.inch ? 'inches' : 'mm') + '.'));
+  }
+  // ---------- TOOLS page: pockets 1 to 20 ----------
+  function renderToolPage() {
+    var box = $('#toolwrap'); if (!box || !ST.proj) return; box.innerHTML = ''; var p = ST.proj;
+    var by = {}; (p.tools || []).forEach(function (t) { by[t.t] = t; });
+    var lens = {}, hasLen = false; (ST.units || []).forEach(function (u, i) { if (p.steps[i] && p.steps[i].type === 'tooloff') { hasLen = true; Object.keys(u).forEach(function (k) { var m = /^h(\d+)$/.exec(k); if (m && u[k] !== '' && u[k] != null) lens[m[1]] = u[k]; }); } });
+    var tb = el('table'), hr = el('tr'); ['TOOL', 'WHAT IS IN THE POCKET', 'TYPE', 'DIA', 'FLUTES', 'LENGTH'].forEach(function (h) { hr.appendChild(el('th', null, h)); }); tb.appendChild(hr);
+    for (var n = 1; n <= 20; n++) { var t = by[n], tr = el('tr', t ? null : 'emp'); tr.appendChild(el('td', null, 'T' + n));
+      if (!t) { tr.appendChild(el('td', null, 'empty')); tr.appendChild(el('td', null, '')); tr.appendChild(el('td', null, '')); tr.appendChild(el('td', null, '')); tr.appendChild(el('td', null, '')); }
+      else { var dia = parseFloat(t.dia); tr.appendChild(el('td', null, T(t.name))); tr.appendChild(el('td', null, t.type || '')); tr.appendChild(el('td', null, isFinite(dia) ? (p.mode === 'mill' ? ofsShow(String(dia)) : String(dia)) : '')); tr.appendChild(el('td', null, t.flutes != null ? String(t.flutes) : ''));
+        tr.appendChild(el('td', null, lens[n] != null ? toDisp('h', lens[n]) : (hasLen ? 'not measured' : '\u2014'))); }
+      tb.appendChild(tr); }
+    box.appendChild(tb);
+    box.appendChild(el('div', 'pgnote', 'Check this page before you run: is the tool the program calls really in that pocket, and is the diameter what you think it is. ' + (hasLen ? 'Lengths fill in as you measure each tool in the tool length step.' : 'This lesson does not have you measure tool lengths, so that column stays blank.') + ' Sizes are in ' + (U.inch ? 'inches' : 'mm') + '.'));
   }
   function renderTools() {
     var t = $('#crib'); t.innerHTML = '';
     ST.proj.tools.forEach(function (x) { t.appendChild(el('span', 'tchip', 'T' + x.t + '  ' + T(x.name))); });
   }
   function renderStep() {
-    setTimeout(saveProgress, 0); setTimeout(function () { if (ST.tab === 'tabProg') renderConv(); }, 0); setTimeout(function () { if (ST.showPath && !ST.anim) drawSim(); }, 0);
+    setTimeout(saveProgress, 0); setTimeout(function () { if (ST.tab === 'tabProg') renderConv(); else if (ST.tab === 'tabTool') renderToolPage(); }, 0); setTimeout(function () { if (ST.showPath && !ST.anim) drawSim(); }, 0);
     var p = ST.proj, s = p.steps[ST.step], u = ST.units[ST.step];
     var dots = $('#dots'); dots.innerHTML = '';
     p.steps.forEach(function (st, i) { var d = el('button', 'dot' + (i === ST.step ? ' cur' : '') + (ST.checked[i] ? ' ok' : ''), String(i + 1)); d.title = st.title; d.onclick = function () { var fu = ST.checked.indexOf(false); ST.step = i; renderStep(); if (fu >= 0 && i > fu) feedback([['tip', 'Just looking ahead. Step ' + (fu + 1) + ' (' + p.steps[fu].title + ') still needs to be finished, and the job will not run until every step checks out.']]); }; dots.appendChild(d); });
@@ -5145,10 +5193,11 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     var bp = $('#btnPath'); if (bp) bp.onclick = function () { ST.showPath = !ST.showPath; bp.classList.toggle('on', !!ST.showPath); bp.textContent = ST.showPath ? 'Hide tool path' : 'Show tool path'; if (ST.showPath && ST.proj && ST.proj.mode !== 'mill') feedback([['tip', 'The tool path view is for the mill right now. On the lathe, run Cycle Start and watch the tool.']]); drawSim(); };
     var sb2 = $('#btnSnd'); if (sb2) { var sl = function () { sb2.textContent = SFX.on ? '\uD83D\uDD0A Sound on' : '\uD83D\uDD07 Sound off'; }; sl(); sb2.onclick = function () { SFX.toggle(); sl(); }; }
     $('#btnReset').onclick = function () { resetSim(); $('#results').hidden = true; $('#prog').style.width = '0'; };
-    function showTab(which) { ['tabSim', 'tabProg', 'tabG'].forEach(function (id) { var b = $('#' + id); if (b) b.classList.toggle('on', id === which); }); $('#simwrap').hidden = which !== 'tabSim'; $('#gwrap').hidden = which !== 'tabG'; var cw = $('#convwrap'); if (cw) cw.hidden = which !== 'tabProg'; ST.tab = which; }
+    function showTab(which) { var ow = $('#ofswrap'), tw = $('#toolwrap'); if (ow) ow.hidden = which !== 'tabOfs'; if (tw) tw.hidden = which !== 'tabTool'; ['tabSim', 'tabProg', 'tabG', 'tabOfs', 'tabTool'].forEach(function (id) { var b = $('#' + id); if (b) b.classList.toggle('on', id === which); }); $('#simwrap').hidden = which !== 'tabSim'; $('#gwrap').hidden = which !== 'tabG'; var cw = $('#convwrap'); if (cw) cw.hidden = which !== 'tabProg'; ST.tab = which; }
     $('#tabSim').onclick = function () { showTab('tabSim'); drawSim(); };
     $('#tabG').onclick = function () { showTab('tabG'); if (!$('#gtext').value) { try { $('#gtext').value = gcodeText(); } catch (e) {} } };
     if ($('#tabProg')) $('#tabProg').onclick = function () { showTab('tabProg'); renderConv(); };
+    $('#tabOfs').onclick = function () { showTab('tabOfs'); renderOfs(); }; $('#tabTool').onclick = function () { showTab('tabTool'); renderToolPage(); };
     document.addEventListener('input', function (e) { if (ST.tab === 'tabProg' && !(e.target && e.target.classList && e.target.classList.contains('ce'))) renderConv(); });
     // ---------- plus/minus key: phone number pads have no minus sign, and machine coordinates are negative ----------
     (function () {
