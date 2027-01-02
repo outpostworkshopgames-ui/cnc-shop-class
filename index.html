@@ -2455,14 +2455,55 @@ svg .hlt{fill:#6ff2d8!important;animation:hlb 1s ease-in-out infinite}@keyframes
     };
   }
 
+  // ================= LESSON 10: PILOT HOLE FOR A POCKET (drill first, drop the end mill down the hole) =================
+  var PH = {
+    mm: { k: 1, bw: 60, t: 20, so: 12, pk: 36, dep: 10, lv: 2.5, em: 10, dr: 12, d: [900, 110], e: [2400, 300] },
+    in: { k: IN, bw: 2.375, t: 0.75, so: 0.45, pk: 1.5, dep: 0.4, lv: 0.1, em: 0.375, dr: 0.5, d: [900, 4.5], e: [2400, 12] }
+  };
+  function pilotLesson(sys) {
+    var mm = sys === 'mm', d = PH[sys], k = d.k, u = function (v) { return L(v, k); }, fz = function (v) { return mm ? v : v * IN; };
+    var HB = d.bw / 2, H = d.pk / 2, R = d.em / 2 * k, dd = d.dep - d.lv;
+    var tools = [
+      { t: 1, name: mm ? '‹12› mm drill' : '1/2 (‹12.7›) drill', type: 'drill', dia: d.dr * k },
+      { t: 2, name: mm ? '‹10› mm 4-flute end mill' : '3/8 (‹9.525›) 4-flute end mill', type: 'end mill', dia: d.em * k, flutes: 4 }
+    ];
+    return {
+      id: 'm-pilot' + (mm ? '' : '-in'), mode: 'mill', name: 'Pilot Hole for a Pocket', level: 0, lesson: true, extra: true, tag: 'LESSON 10 \u00b7 GET THE END MILL IN' + (mm ? '' : ' (INCH)'), mat: 'st',
+      blurb: 'A pocket in steel. Drill a pilot hole first, stop short of the floor, then drop the end mill down the hole so it never plunges into solid metal.',
+      stock: { w: d.bw * k, h: d.bw * k, t: d.t * k, top: 0, x0: -HB * k, y0: -HB * k }, vise: { stickout: d.so * k, jawW: (mm ? 110 : 4.5 * IN) }, tools: tools,
+      drawing: {
+        feats: [{ k: 'rect', x: -H * k, y: -H * k, w: d.pk * k, h: d.pk * k }],
+        dims: [{ d: 'h', a: [-H * k, H * k], b: [H * k, H * k], off: 8, t: String(+(d.pk * k).toFixed(3)) }, { d: 'v', a: [H * k, -H * k], b: [H * k, H * k], off: 8, t: String(+(d.pk * k).toFixed(3)) }],
+        notes: ['POCKET ' + u(d.pk) + ' SQ x ' + u(d.dep) + ' DEEP, CENTERED', 'FLAT FLOOR, NO DRILL MARKS', 'R' + u(d.em / 2) + ' MAX CORNERS', 'X0 Y0 = CENTER, Z0 = TOP'] },
+      target: function (x, y) { var ax = Math.abs(x), ay = Math.abs(y), hk = H * k, inn = ax <= hk && ay <= hk, cornerLeft = inn && ax > hk - R && ay > hk - R && Math.hypot(ax - (hk - R), ay - (hk - R)) > R; return { z: inn && !cornerLeft ? -d.dep * k : 0, care: !(inn && ax > hk - R - 0.8 && ay > hk - R - 0.8) }; },
+      edges: function (x, y) { var ax = Math.abs(x), ay = Math.abs(y), hk = H * k; return (ax > hk + 1 || ay > hk + 1) ? Math.min(Math.abs(ax - hk), Math.abs(ay - hk)) + 1 : Math.min(Math.abs(ax - hk), Math.abs(ay - hk)); },
+      steps: [
+        { title: 'Why not just plunge it', type: 'info',
+          text: 'The print wants a pocket ' + u(d.pk) + ' square and ' + u(d.dep) + ' deep, in steel, with a clean flat floor. The end mill has to get down into the metal somehow. Most end mills cut well with their sides and badly with their end, so pushing one straight down into solid steel is hard on it.',
+          why: 'There are two good ways in. One is to ramp: the cutter slides sideways as it goes down, so its side edges do the work. The other is a pilot hole: you drill a hole first, where the end mill starts each pass, and the end mill drops down that hole through air. Then it cuts outward from there. In this lesson you do the pilot hole. It is the old shop way, and it is kind to the end mill.' },
+        { title: 'Drill the pilot hole', type: 'drill',
+          text: 'T1, the ' + (mm ? u(d.dr) + ' mm' : '1/2') + ' drill, at the center of the pocket (‹0›, ‹0›). That is where the end mill comes back to for every pass down. The pocket floor is at ' + u(d.dep) + '. Stop the drill about ' + u(d.lv) + ' short of that, so ' + u(dd) + ' deep to the tip. It is deep, so peck it: G83, ' + u(mm ? 3 : 0.1) + ' per peck.',
+          why: 'Stop short because the drill point is a cone. If it goes all the way to the floor depth, the point leaves a dimple below the floor, and the print says no drill marks. Leave ' + u(d.lv) + ' and the end mill cleans the bottom of the hole flat on its last pass. The drill is a little bigger than the end mill, so the end mill drops in without rubbing.',
+          ref: { tool: 1, cycle: 'G83', depth: dd * k, peck: (mm ? 3 : 0.1) * k, dwell: 0, rpm: d.d[0], feed: fz(d.d[1]), points: [{ x: 0, y: 0 }] },
+          keys: [['tool'], ['cycle'], ['depth', 0.01], ['points', 0.01]] },
+        { title: 'Pocket it from the hole', type: 'pocket', pilotEntry: true,
+          text: 'T2, the ' + (mm ? u(d.em) + ' mm' : '3/8') + ' end mill. Pocket ' + u(d.pk) + ' by ' + u(d.pk) + ', centered, so its corner is at X\u2212' + u(H) + ' Y\u2212' + u(H) + '. ' + u(d.dep) + ' deep in four passes of ' + u(d.dep / 4) + '. For how the cutter gets in, pick STRAIGHT DOWN THE PILOT HOLE.',
+          why: 'Each pass starts at the center of the pocket, right over the hole you drilled. The end mill goes down through the hole and then cuts outward. On the last pass it is only taking the ' + u(d.lv) + ' you left in the bottom of the hole, which is nothing. If you pick straight down with no pilot hole under it, you are plunging into solid steel, and that is how end mills get chipped.',
+          ref: { tool: 2, x0: -H * k, y0: -H * k, xlen: d.pk * k, ylen: d.pk * k, depth: d.dep * k, depthPerPass: d.dep / 4 * k, stepover: d.em * 0.4 * k, entry: 'plunge', rpm: d.e[0], feed: fz(d.e[1]) },
+          keys: [['tool'], ['x0', 0.01], ['y0', 0.01], ['xlen', 0.01], ['ylen', 0.01], ['depth', 0.01], ['entry']] }
+      ]
+    };
+  }
+
   // insert right after Lesson 4 (Holes and Threads) so the lessons read in order
   var at = P.map(function (p) { return p.id; }).indexOf('m-holes-threads-in'); at = at < 0 ? P.length : at + 1;
-  var add = [softJaws('mm'), softJaws('in'), op2('mm'), op2('in'), deckLesson('mm'), deckLesson('in'), sneakLesson('mm'), sneakLesson('in'), prodLesson('mm'), prodLesson('in')];
+  var add = [softJaws('mm'), softJaws('in'), op2('mm'), op2('in'), deckLesson('mm'), deckLesson('in'), sneakLesson('mm'), sneakLesson('in'), prodLesson('mm'), prodLesson('in'), pilotLesson('mm'), pilotLesson('in')];
   add[0].twin = add[1].id; add[1].twinOf = add[0].id; add[1].unit = 'in';
   add[2].twin = add[3].id; add[3].twinOf = add[2].id; add[3].unit = 'in';
   add[4].twin = add[5].id; add[5].twinOf = add[4].id; add[5].unit = 'in';
   add[6].twin = add[7].id; add[7].twinOf = add[6].id; add[7].unit = 'in';
   add[8].twin = add[9].id; add[9].twinOf = add[8].id; add[9].unit = 'in';
+  add[10].twin = add[11].id; add[11].twinOf = add[10].id; add[11].unit = 'in';
   P.splice.apply(P, [at, 0].concat(add));
 })(window);
 
@@ -2921,7 +2962,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       ['x0', 'Corner X0', 'n', 'rect'], ['y0', 'Corner Y0', 'n', 'rect'], ['w', 'Width (X)', 'n', 'rect'], ['h', 'Height (Y)', 'n', 'rect'], ['r', 'Corner radius', 'n', 'rect'],
       ['cx', 'Center X', 'n', 'circle'], ['cy', 'Center Y', 'n', 'circle'], ['d', 'Diameter', 'n', 'circle'],
       ['size', 'Chamfer size', 'n'], ['tipOff', 'Tip offset', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/min', 'n']],
-    pocket: [['tool', 'Tool', 'tool'], ['x0', 'Corner X0', 'n'], ['y0', 'Corner Y0', 'n'], ['xlen', 'X length', 'n'], ['ylen', 'Y length', 'n'], ['depth', 'Depth', 'n'], ['depthPerPass', 'Depth per pass', 'n'], ['stepover', 'Stepover', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/min', 'n']],
+    pocket: [['tool', 'Tool', 'tool'], ['x0', 'Corner X0', 'n'], ['y0', 'Corner Y0', 'n'], ['xlen', 'X length', 'n'], ['ylen', 'Y length', 'n'], ['depth', 'Depth', 'n'], ['depthPerPass', 'Depth per pass', 'n'], ['stepover', 'Stepover', 'n'], ['entry', 'How the cutter gets in', 'sel', [['ramp', 'RAMP IN AT AN ANGLE'], ['plunge', 'STRAIGHT DOWN THE PILOT HOLE']]], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/min', 'n']],
     drill: [['tool', 'Tool', 'tool'], ['cycle', 'Cycle', 'sel', [['G81', 'G81 drill'], ['G83', 'G83 peck'], ['G73', 'G73 chip break'], ['G82', 'G82 drill + dwell'], ['G84', 'G84 rigid tap'], ['G85', 'G85 ream / bore (feed out)']]], ['depth', 'Depth', 'n'], ['peck', 'Peck (G83/G73/G84)', 'n'], ['dwell', 'Dwell sec (G82)', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/min', 'n']],
     bolt: [['tool', 'Tool', 'tool'], ['cycle', 'Cycle', 'sel', [['G81', 'G81 drill'], ['G83', 'G83 peck'], ['G73', 'G73 chip break'], ['G82', 'G82 drill + dwell'], ['G84', 'G84 rigid tap'], ['G85', 'G85 ream / bore (feed out)']]], ['cx', 'Center X', 'n'], ['cy', 'Center Y', 'n'], ['bcd', 'Bolt circle dia', 'n'], ['holes', 'Number of holes', 'n'], ['startAngle', 'First hole angle', 'n'], ['depth', 'Depth', 'n'], ['peck', 'Peck', 'n'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/min', 'n']],
     lface: [['tool', 'Tool', 'tool'], ['startDia', 'Start diameter', 'n'], ['zStart', 'Z start (stock face)', 'n'], ['zEnd', 'Z end', 'n'], ['doc', 'Depth per pass (Z)', 'n'], ['css', 'Surface speed m/min (G96)', 'n', 'opt'], ['maxRpm', 'Max spindle RPM (G50 clamp)', 'n', 'opt'], ['rpm', 'Spindle RPM', 'n'], ['feed', 'Feed mm/rev', 'n']],
@@ -3559,6 +3600,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       var cssStep = !!(s.ref && s.ref.css != null);
       if (f[3] === 'opt') { if (!cssStep) return; } else if (f[3] && typeof f[3] === 'string' && u.shape !== f[3]) return;
       if (cssStep && f[0] === 'rpm') return;   // a constant surface speed step has no fixed RPM to enter
+      if (f[0] === 'entry' && !s.pilotEntry) return;   // the entry choice only shows in lessons that teach it
       var cell = el('label', 'fc'); cell.appendChild(el('span', 'fl', TL(f[1])));
       var inp;
       if (f[2] === 'tool') { inp = el('select'); var o0 = el('option', null, 'pick a tool'); o0.value = ''; inp.appendChild(o0);
@@ -4373,6 +4415,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
         return; }
       if (k[2]) { var xv = num(v, NaN); if (!isFinite(xv)) { errs.push(lab + ' is empty.'); return; }
         if (Math.abs(xv - refv) > refv * k[2]) errs.push(TL(lab) + ' ' + toDisp(key, xv) + ' is ' + (xv > refv ? 'too high' : 'too low') + ' for ' + window.OSC_FIGS.MATS[p.mat].full + '. Aim for about ' + (key === 'feed' && U.inch ? trimN(refv / 25.4, 1) : refv) + '.'); return; }
+      if (key === 'entry' && typeof refv === 'string') { if (v !== refv) errs.push('You drilled a pilot hole for this pocket, so send the end mill STRAIGHT DOWN THE PILOT HOLE. Ramping works too, but then the hole was wasted time.'); return; }
       if (typeof refv === 'string') { if (v !== refv) errs.push(lab + ' should be ' + refv.toUpperCase() + '.'); return; }
       var x = num(v, NaN); if (!isFinite(x)) { errs.push(lab + ' is empty.'); return; }
       if (Math.abs(x - refv) > tol + UT() + 1e-9) errs.push(TL(lab) + ' doesn\u2019t match the print (you have ' + toDisp(key, x) + ').' + (s.ref && p.stock && p.stock.dia && (key === 'stockDia' || (key === 'startDia' && s.ref.startDia === p.stock.dia)) ? ' The print calls for \u00d8' + (U.inch ? trimN(refv / 25.4, 3) + ' here. This part is drawn around ' + String(p.stock.dia) + ' mm bar, so it is not a round inch size.' : String(refv) + ' stock.') : ''));
@@ -4495,7 +4538,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
       var t = toolOf(u.tool) || {}, n = function (k, d) { return num(u[k], d); };
       switch (u.type) {
         case 'face': return { type: 'face', tool: t.t, dia: t.dia, x0: n('x0', 0), y0: n('y0', 0), xlen: n('xlen', 0), ylen: n('ylen', 0), stepover: n('stepover', t.dia * 0.6), zTop: n('zTop', 0), depth: n('depth', 0), depthPerPass: n('depthPerPass', 0.5), feed: n('feed', 600), plunge: n('feed', 600) / 3, rpm: n('rpm', 3000) };
-        case 'pocket': return { type: 'pocket', tool: t.t, dia: t.dia, x0: n('x0', 0), y0: n('y0', 0), xlen: n('xlen', 0), ylen: n('ylen', 0), stepover: n('stepover', t.dia * 0.4), zTop: 0, depth: n('depth', 0), depthPerPass: n('depthPerPass', 1), feed: n('feed', 500), finish: 0.2, finishFeed: n('feed', 500) * 0.75, entry: 'ramp', rpm: n('rpm', 8000) };
+        case 'pocket': return { type: 'pocket', tool: t.t, dia: t.dia, x0: n('x0', 0), y0: n('y0', 0), xlen: n('xlen', 0), ylen: n('ylen', 0), stepover: n('stepover', t.dia * 0.4), zTop: 0, depth: n('depth', 0), depthPerPass: n('depthPerPass', 1), feed: n('feed', 500), finish: 0.2, finishFeed: n('feed', 500) * 0.75, entry: u.entry === 'plunge' ? 'plunge' : 'ramp', rpm: n('rpm', 8000) };
         case 'drill': return { type: 'drill', tool: t.t, cone: t.type === 'spot drill', cycle: u.cycle, zTop: 0, depth: n('depth', 0), peck: n('peck', 0), dwell: n('dwell', 0), feed: n('feed', 100), rpm: n('rpm', 2000), points: u.points.map(function (q) { return { x: num(q.x, 0), y: num(q.y, 0) }; }) };
         case 'bolt': return { type: 'bolt', tool: t.t, cycle: u.cycle, cx: n('cx', 0), cy: n('cy', 0), bcd: n('bcd', 10), holes: Math.max(1, Math.round(n('holes', 1))), startAngle: n('startAngle', 0), zTop: 0, depth: n('depth', 0), peck: n('peck', 0), dwell: n('dwell', 0), feed: n('feed', 100), rpm: n('rpm', 2000) };
         case 'profile': return profileUnit(u, t);
