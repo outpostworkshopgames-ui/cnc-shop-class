@@ -3217,7 +3217,7 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     doc: 'Depth of cut per side: how much comes off the radius each pass. The diameter shrinks by twice this.', finish: 'Material left on for the finish pass, so the last cut is light and clean.',
     finishFeed: 'Feed for the finish pass. Slower than roughing for a smoother surface.', size: { mchamfer: 'Chamfer size: how wide the 45\u00b0 edge break is, on the print as C‹0.5› or ‹0.5› x 45\u00b0. Run the chamfer as the last cut and the part comes off the machine with no sharp edges and no burrs, so you are not filing every edge by hand.', def: 'Chamfer size: how far the 45\u00b0 edge break goes.' }, tipOff: 'Tip offset: how far the point of the chamfer tool goes BELOW the bottom of the chamfer. The very tip of a chamfer mill is weak and cuts badly, so you push it down a little (‹0.3› to ‹1› mm) and cut with the side of the cone instead. The control adds it to the chamfer size for the depth and runs the tool that far off the wall.', width: 'How wide the groove is on the print.', c: 'The spindle angle for the first hole, in degrees. With the C-axis on, the spindle stops turning and holds the part at this angle like an indexer. The other holes are spaced evenly from it.', bcd: 'Bolt circle diameter: the circle the hole centers sit on. On a lathe X is a diameter, so the drill goes to X = this number.', minor: 'The diameter at the bottom of the thread V. The print or a thread chart gives it. Major diameter minus root diameter, divided by 2, is how deep the thread is per side.', toolWidth: 'How wide the grooving insert is. It must not be wider than the groove.', stockDia: 'The bar diameter you start with.'
   };
-  function fexpText(k, type, mode) { var e = FEXP[k]; if (!e) return null; if (typeof e === 'string') return e; return e[type] || e[mode] || e.def || null; }
+  function fexpText(k, type, mode) { if (k === 'g54z') { try { var ds = ST.proj && ST.proj.steps[ST.step]; if (ds && ds.deckFree) return 'Here G54 Z is the touch-off on the raw top minus the amount you are going to deck off. That puts Z0 on the face the face mill leaves behind.'; } catch (x) {} } var e = FEXP[k]; if (!e) return null; if (typeof e === 'string') return e; return e[type] || e[mode] || e.def || null; }
   var ANIM_KEYS = { tipOff: 1, size: 1, safez: 1, depthPerPass: 1, depth: 1, stepover: 1, x0: 1, y0: 1, rpm: 1, feed: 1, peck: 1, cycle: 1, zTop: 1, doc: 1, xlen: 1, ylen: 1, side: 1, cx: 1, cy: 1 };
   var fexpRAF = null;
   function showFexp(cell, k, type) {
@@ -5150,6 +5150,22 @@ window.OSC_PACKIMG={"Chess Set": "data:image/webp;base64,UklGRlQ3AABXRUJQVlA4IEg
     $('#tabG').onclick = function () { showTab('tabG'); if (!$('#gtext').value) { try { $('#gtext').value = gcodeText(); } catch (e) {} } };
     if ($('#tabProg')) $('#tabProg').onclick = function () { showTab('tabProg'); renderConv(); };
     document.addEventListener('input', function (e) { if (ST.tab === 'tabProg' && !(e.target && e.target.classList && e.target.classList.contains('ce'))) renderConv(); });
+    // ---------- plus/minus key: phone number pads have no minus sign, and machine coordinates are negative ----------
+    (function () {
+      var coarse = false; try { coarse = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window); } catch (e) {}
+      if (!coarse) return;
+      var pm = document.createElement('button'); pm.type = 'button'; pm.id = 'pmKey'; pm.textContent = '+/\u2212'; pm.setAttribute('aria-label', 'Change sign, plus or minus');
+      pm.style.cssText = 'position:fixed;z-index:9999;display:none;min-width:52px;height:40px;padding:0 10px;border-radius:8px;border:1px solid #38bdf8;background:#0d2a33;color:#e6f6ff;font:700 17px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.5);touch-action:manipulation';
+      document.body.appendChild(pm);
+      var cur = null;
+      function isNum(t) { return t && t.tagName === 'INPUT' && (t.inputMode === 'decimal' || t.getAttribute('inputmode') === 'decimal'); }
+      function place() { if (!cur || !document.body.contains(cur)) { pm.style.display = 'none'; cur = null; return; } var r = cur.getBoundingClientRect(), w = 56, x = Math.min(window.innerWidth - w - 4, Math.max(4, r.right - w)), y = r.top - 44; if (y < 4) y = r.bottom + 4; pm.style.left = x + 'px'; pm.style.top = y + 'px'; pm.style.display = 'block'; }
+      document.addEventListener('focusin', function (e) { if (isNum(e.target)) { cur = e.target; place(); } });
+      document.addEventListener('focusout', function (e) { var t = e.target; if (t && t.dataset && t.dataset.pm) { delete t.dataset.pm; t.dispatchEvent(new Event('change', { bubbles: true })); } setTimeout(function () { if (document.activeElement !== cur) { cur = null; pm.style.display = 'none'; } }, 0); });
+      window.addEventListener('scroll', place, true); window.addEventListener('resize', place);
+      var flip = function (e) { e.preventDefault(); if (!cur) return; var v = cur.value; cur.value = v.charAt(0) === '-' ? v.slice(1) : '-' + v; if (cur.classList.contains('ce')) cur.dataset.pm = '1'; cur.dispatchEvent(new Event('input', { bubbles: true })); try { cur.focus(); var n = cur.value.length; cur.setSelectionRange(n, n); } catch (x) {} };
+      pm.addEventListener('pointerdown', flip); pm.addEventListener('click', function (e) { e.preventDefault(); });
+    })();
     window.addEventListener('resize', function () { drawSim(); });
     window.OSC = { ST: ST, openProject: openProject, checkUnit: checkUnit, cycleStart: cycleStart, showMe: showMe, renderStep: renderStep, openJob: openJob, render3D: render3D, PROJECTS: PROJECTS, buildProgram: buildProgram, millSim: millSim, latheSim: latheSim, gradeMill: gradeMill, gradeLathe: gradeLathe, parTime: parTime, certPanel: certPanel, drawCert: drawCert, certNeed: certNeed, sayText: sayText, stepSpeech: stepSpeech, U: U, setUnits: setUnits };
     renderHome();
