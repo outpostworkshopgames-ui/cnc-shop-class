@@ -3049,6 +3049,20 @@ window.OSC_PACKIMG={"Indicate the Vise": "data:image/webp;base64,UklGRrQfAABXRUJ
       : [[11, '‹20› mm roughing end mill', 'end mill', 20, 4], [12, '‹12› mm 5-flute finishing end mill', 'end mill', 12, 5], [13, '‹10› mm 5-flute finishing end mill', 'end mill', 10, 5], [14, '‹6› mm 5-flute finishing end mill', 'end mill', 6, 5], [15, '‹80› mm face mill', 'face mill', 80, 5]])
       .filter(function (q) { return !own[q[0]]; }).map(function (q) { return { t: q[0], name: q[1], type: q[2], dia: q[3], flutes: q[4], spare: true }; }); }
   function toolOf(t) { return ST.proj.tools.concat(spareTools()).filter(function (x) { return x.t === Number(t); })[0] || null; }
+  // AUTO speed and feed: surface speed (m/min) and feed per turn by material and tool, then worked out for the tool's diameter
+  var CUT = { al: { face: [628, 0.25], em: [226, 0.0133, 0.11], ch: [251, 0.075], dr: [48, 0.012, 0.1], spot: [94, 0.067], ream: [38, 0.2], cb: [41, 0.1], tap: 10.2 },
+    st: { face: [157, 0.4], em: [90, 0.0133, 0.125], ch: [100, 0.094], dr: [28, 0.0135, 0.15], spot: [30, 0.06], ream: [15, 0.15], cb: [18, 0.08], tap: 6.2 },
+    pl: { face: [550, 0.29], em: [200, 0.0167, 0.15], ch: [251, 0.1], dr: [51, 0.0125, 0.12], spot: [94, 0.08], ream: [38, 0.2], cb: [41, 0.1], tap: 10.2 } };
+  var MATFULL = { al: '6061 aluminum', st: '1018 mild steel', pl: 'Delrin plastic' };
+  function autoCut(t) { var m = ST.proj.mat || 'al', c = CUT[m] || CUT.al, d = t && t.dia; if (!d) return null;
+    var k = t.type === 'face mill' ? c.face : t.type === 'chamfer mill' ? c.ch : t.type === 'spot drill' ? c.spot : t.type === 'reamer' ? c.ream : t.type === 'counterbore' ? c.cb : null, v, fr, cap = 10000;
+    if (k) { v = k[0]; fr = k[1]; } else if (t.type === 'end mill') { v = c.em[0]; fr = Math.min(c.em[2], c.em[1] * d); } else if (t.type === 'drill') { v = c.dr[0]; fr = Math.min(c.dr[2], Math.max(0.04, c.dr[1] * d)); cap = 3000; } else if (t.type === 'tap') { v = c.tap; fr = t.pitch || 1; } else return null;
+    var r = Math.min(cap, Math.round(v * 1000 / (Math.PI * d) / 10) * 10), f; if (t.type === 'tap' && r >= 150) r = Math.floor(r / 50) * 50; f = fr * r;
+    f = t.type === 'tap' ? f : U.inch ? Math.round(f / 25.4 * 10) / 10 * 25.4 : Math.round(f / 5) * 5; return { rpm: String(r), feed: String(+f.toFixed(4)) }; }
+  function autoFill(u, fin) { var o = fin ? u.fin : u, t = toolOf(o.tool), a = autoCut(t); if (!a) return ''; if (fin && t.type === 'end mill') a.feed = String(+(num(a.feed, 0) * 0.6).toFixed(1)); o.rpm = a.rpm; o.feed = a.feed; o.auto = a.rpm + '|' + a.feed;
+    var sp = Math.PI * t.dia * num(a.rpm, 0) / 1000; return 'AUTO: T' + t.t + ' in ' + (MATFULL[ST.proj.mat] || MATFULL.al) + ', ' + a.rpm + ' RPM (' + (U.inch ? Math.round(sp * 3.28084) + ' SFM' : Math.round(sp) + ' m/min') + ') at ' + toDisp('feed', a.feed) + (U.inch ? ' in/min' : ' mm/min') + '. A starting point. Listen to the cut and adjust.'; }
+  // fill by itself when the boxes are empty, or still hold the last AUTO numbers. Never over numbers you typed.
+  function autoMaybe(u, fin) { var o = fin ? u.fin : u; if (!o) return ''; var blank = !(num(o.rpm, 0) > 0) && !(num(o.feed, 0) > 0); return blank || (o.auto && o.auto === o.rpm + '|' + o.feed) ? autoFill(u, fin) : ''; }
   function finErr(u) { if (!u.fin) return ''; var t = toolOf(u.fin.tool), face = u.type === 'face'; if (!t) return 'F 2 (the finisher) has no tool. In the PROGRAM tab, type a tool number on the F 2 line.'; if (t.type !== (face ? 'face mill' : 'end mill')) return 'F 2 calls T' + t.t + ', which is a ' + t.type + '. Finish this unit with ' + (face ? 'a face mill.' : 'an end mill.');
     var fr = num(u.fin.finR, 0), fz = num(u.fin.finZ, 0), dep = num(u.depth, 0); if (fz < 0 || fr < 0) return 'FIN-Z and FIN-R are amounts of stock, so they are never minus.'; if (fz >= dep && dep > 0) return 'FIN-Z is as much as the whole depth, so the rougher would cut nothing.'; if (fr > 3) return 'FIN-R leaves a lot of stock for a finisher. Something like ' + Lu(0.25) + ' is normal.'; if (!(num(u.fin.rpm, 0) > 0) || !(num(u.fin.feed, 0) > 0)) return 'F 2 needs a C-SP and an FR.'; return ''; }
 
@@ -3664,11 +3678,13 @@ window.OSC_PACKIMG={"Indicate the Vise": "data:image/webp;base64,UklGRrQfAABXRUJ
       else if (f[2] === 'sel') { inp = el('select'); f[3].forEach(function (o) { var op = el('option', null, o[1]); op.value = o[0]; inp.appendChild(op); }); inp.value = u[f[0]]; }
       else { inp = el('input'); inp.inputMode = 'decimal'; inp.value = toDisp(f[0], u[f[0]]); inp.placeholder = '?'; }
       inp.dataset.k = f[0];
-      inp.onchange = inp.oninput = function () { var v = inp.value; u[f[0]] = (f[2] === 'n') ? (v === '' ? '' : fromDisp(f[0], v)) : v; ST.checked[ST.step] = false; markDot(); if (f[0] === 'shape') renderStep(); $('#fb').innerHTML = ''; saveProgress(); if (p.free) { if (s.type === 'stock') { applyStock(); resetSim(); } else freeDrawing(); } };
+      inp.onchange = inp.oninput = function () { var v = inp.value; u[f[0]] = (f[2] === 'n') ? (v === '' ? '' : fromDisp(f[0], v)) : v; ST.checked[ST.step] = false; markDot(); if (f[0] === 'shape') renderStep(); if (f[0] === 'tool' && p.mode === 'mill' && isOp(s.type)) { var am = autoMaybe(u); if (am) { saveProgress(); renderStep(); feedback([['tip', am]]); return; } } if (f[0] === 'mat' && p.free) { p.mat = v || 'al'; ST.units.forEach(function (q) { if (q.auto && q.auto === q.rpm + '|' + q.feed) autoFill(q); if (q.fin && q.fin.auto && q.fin.auto === q.fin.rpm + '|' + q.fin.feed) autoFill(q, true); }); } $('#fb').innerHTML = ''; saveProgress(); if (p.free) { if (s.type === 'stock') { applyStock(); resetSim(); } else freeDrawing(); } };
       (function (k0, c0) { inp.addEventListener('focus', function () { showFexp(c0, k0, s.type); }); c0.addEventListener('click', function (e) { if (e.target === c0 || e.target.classList.contains('fl')) showFexp(c0, k0, s.type); }); })(f[0], cell);
       if (fexpText(f[0], s.type, p.mode)) cell.querySelector('.fl').appendChild(el('span', 'fq', ' \u24d8'));
       cell.appendChild(inp); form.appendChild(cell);
     });
+    if (p.mode === 'mill' && isOp(s.type)) { var ab = el('button', 'btn sm', 'AUTO SPEED & FEED'); ab.id = 'btnAuto'; ab.type = 'button'; ab.style.cssText = 'grid-column:1/-1;justify-self:start';
+      ab.onclick = function () { var m = autoFill(u); if (!m) { feedback([['warn', 'Pick a tool first. AUTO needs the tool and the material.']]); return; } if (u.fin) autoFill(u, true); ST.checked[ST.step] = false; saveProgress(); renderStep(); feedback([['tip', m]]); }; form.appendChild(ab); }
     if (s.type === 'drill') {
       var pl = el('div', 'pts'); pl.appendChild(el('div', 'fl', 'Hole positions X , Y'));
       u.points.forEach(function (pt, i) { var r = el('div', 'prow'); r.appendChild(el('span', 'pi', String(i + 1)));
@@ -5153,9 +5169,9 @@ window.OSC_PACKIMG={"Indicate the Vise": "data:image/webp;base64,UklGRrQfAABXRUJ
       var setCS = E(i, function (u, t2) { var c = parseFloat(t2); if (!(c > 0) || !dia) return; u.rpm = String(Math.round(inch ? c * 12 / (Math.PI * dia / 25.4) : c * 1000 / (Math.PI * dia))); });
       var setFR = E(i, function (u, t2) { var f = parseFloat(t2), r = num0(u.rpm); if (!(f > 0) || !(r > 0)) return; u.feed = String(Math.round((inch ? f * 25.4 : f) * r * 10) / 10); });
       var fin = u.fin, ftl = fin ? (toolOf(fin.tool) || {}) : {}, fdia = ftl.dia || 0, RL = fin ? 'R 1' : 'F 1';
-      var setT = E(i, function (u, t2) { u.tool = (String(t2).match(/\d+/) || [''])[0]; }), noCell = function () { return [u.tool ? String(u.tool) : BL, 4, setT]; };
+      var setT = E(i, function (u, t2) { u.tool = (String(t2).match(/\d+/) || [''])[0]; autoMaybe(u); }), noCell = function () { return [u.tool ? String(u.tool) : BL, 4, setT]; };
       var fname = ftl.type === 'face mill' ? 'FCE MILL' : ftl.type === 'end mill' ? 'E-MILL' : ftl.type ? ftl.type.toUpperCase().slice(0, 8) : BL, fnom = fdia ? nv(fdia) + 'A' : BL;
-      var fNo = fin && [fin.tool ? String(fin.tool) : BL, 4, E(i, function (u, t2) { u.fin.tool = (String(t2).match(/\d+/) || [''])[0]; var ft = toolOf(u.fin.tool); if (ft && ft.dia && !(num(u.fin.rpm, 0) > 0)) finSpeeds(u); })];
+      var fNo = fin && [fin.tool ? String(fin.tool) : BL, 4, E(i, function (u, t2) { u.fin.tool = (String(t2).match(/\d+/) || [''])[0]; autoMaybe(u, true); })];
       var fCS = fin && [cs(fin.rpm, fdia), 7, E(i, function (u, t2) { var c = parseFloat(t2); if (!(c > 0) || !fdia) return; var r0 = num0(u.fin.rpm), f0 = num0(u.fin.feed); u.fin.rpm = String(Math.round(inch ? c * 12 / (Math.PI * fdia / 25.4) : c * 1000 / (Math.PI * fdia))); if (r0 > 0 && f0 > 0) u.fin.feed = String(Math.round(f0 / r0 * num0(u.fin.rpm) * 10) / 10); })];
       var fFR = fin && [fr(fin.feed, fin.rpm), 8, E(i, function (u, t2) { var f = parseFloat(t2), r = num0(u.fin.rpm); if (!(f > 0) || !(r > 0)) return; u.fin.feed = String(Math.round((inch ? f * 25.4 : f) * r * 10) / 10); })];
       var finZ = fin ? [nv(fin.finZ), 8, E(i, function (u, t2) { u.fin.finZ = toMM(t2); })] : ['0.', 8], finR = fin ? [nv(fin.finR), 8, E(i, function (u, t2) { u.fin.finR = toMM(t2); })] : ['0.', 8];
@@ -5214,6 +5230,7 @@ window.OSC_PACKIMG={"Indicate the Vise": "data:image/webp;base64,UklGRrQfAABXRUJ
           row([['1', 4], ['CIR', 6], ['0.', 6], [nv(u.cx), 11, E(i, function (u, t2) { u.cx = toMM(t2); })], [nv(u.cy), 11, E(i, function (u, t2) { u.cy = toMM(t2); })], [rawn(u.startAngle), 7, E(i, function (u, t2) { u.startAngle = t2; })], [nv(num0(u.bcd) / 2), 9, E(i, function (u, t2) { var v = parseFloat(toMM(t2)); if (isFinite(v)) u.bcd = String(v * 2); })], [rawn(u.holes), 4, E(i, function (u, t2) { u.holes = t2; })]]); }
       }
       var clip = ST.clip, bt = '';
+      if (toolOf(u.tool)) bt += '<button class="btn sm cauto" data-i="' + i + '">AUTO C-SP / FR</button> ';
       if (s0.type !== 'bolt') bt += '<button class="btn sm ccopy" data-i="' + i + '" data-n="' + (un - 1) + '">COPY SHAPE</button> ';
       if (clip && !(clip.i === i && clip.id === p.id) && shapeFits(clip.s, u)) bt += '<button class="btn sm cpaste" data-i="' + i + '">PASTE SHAPE (from ' + esc(clip.from) + ')</button>';
       if (bt) out.push(bt); if (ST.clipMsg && ST.clipMsg.i === i) out.push('<span class="cn">(' + esc(ST.clipMsg.t) + ')</span>');
@@ -5233,12 +5250,11 @@ window.OSC_PACKIMG={"Indicate the Vise": "data:image/webp;base64,UklGRrQfAABXRUJ
     if (c.k === 'points') { u.points = c.pts.map(function (a) { return { x: a.x, y: a.y }; }); return; }
     if (c.k === 'circle') { u.shape = 'circle'; u.cx = S1(c.cx); u.cy = S1(c.cy); u.d = S1(c.d); return; }
     u.x0 = S1(c.x0); u.y0 = S1(c.y0); if (u.type === 'face' || u.type === 'pocket') { u.xlen = S1(c.w); u.ylen = S1(c.h); } else { u.shape = 'rect'; u.w = S1(c.w); u.h = S1(c.h); u.r = S1(c.r); } }
-  function finSpeeds(u) { var f = u.fin, a = toolOf(u.tool), b = toolOf(f.tool), k = a && b && a.dia && b.dia ? a.dia / b.dia : 1, r = num(u.rpm, 3000), fd = num(u.feed, 300); f.rpm = String(Math.min(10000, Math.round(r * k / 10) * 10)); f.feed = String(Math.round(fd / r * num(f.rpm, r) * 0.6 * 10) / 10); }
   function renderConv() {
     var box = $('#convwrap'); if (!box) return; var L = convListing();
     if (!L) { box.innerHTML = ''; return; }
     if (L.lathe) box.innerHTML = '<div class="convnote">This is PROGRAM EDIT for the lathe: your whole job, unit by unit, laid out the way shop-floor turning controls do it. Tap any yellow number and type, just like on the machine, and press Enter. Unit 0 is the common unit: material, the bar size (OD-MAX), how far it sticks out (LENGTH) and the stock left on the face (WORK FACE). Then one unit per operation: EDG faces the end, BAR OUT turns the outside, CNR breaks a corner, T.GRV cuts a groove. Each unit has its tool lines (R for roughing, F for finishing) and its shape (FIG lines): SPT is the start point, FPT is the finish point. X is always a diameter. On this screen Z counts up toward the chuck, the way a Mazak lathe shows it: Z0 is the finished face and 35. means 35 into the part. The step forms and the G-CODE tab use the standard G-code sign, where toward the chuck is minus. Type a new C-SP and the RPM is worked out for you. \u2666 means blank.</div><pre class="conv">' + L.html + '</pre>';
-    else box.innerHTML = '<div class="convnote">This is PROGRAM EDIT: your whole job, unit by unit, the way shop-floor conversational controls lay it out. Tap any yellow number and type, just like on the machine, and press Enter. Unit 0 holds the material and INITIAL-Z, then the work offset, then one unit per operation with its tool lines (SNo.) and its shape (FIG). Type a tool number under No. to change the tool. To rough with one tool and finish with another, tap ADD A FINISHER: R 1 leaves the FIN-R and FIN-Z stock and F 2 comes back and takes it. COPY SHAPE takes the FIG lines off one unit so you can paste them into another. Type a new C-SP or FR and the RPM and feed are worked out for you. \u2666 means blank.</div><pre class="conv">' + L.html + '</pre>';
+    else box.innerHTML = '<div class="convnote">This is PROGRAM EDIT: your whole job, unit by unit, the way shop-floor conversational controls lay it out. Tap any yellow number and type, just like on the machine, and press Enter. Unit 0 holds the material and INITIAL-Z, then the work offset, then one unit per operation with its tool lines (SNo.) and its shape (FIG). Type a tool number under No. to change the tool. To rough with one tool and finish with another, tap ADD A FINISHER: R 1 leaves the FIN-R and FIN-Z stock and F 2 comes back and takes it. C-SP and FR fill in by themselves for the material when you call a tool, or tap AUTO C-SP / FR. COPY SHAPE takes the FIG lines off one unit so you can paste them into another. Type a new C-SP or FR and the RPM and feed are worked out for you. \u2666 means blank.</div><pre class="conv">' + L.html + '</pre>';
     [].forEach.call(box.querySelectorAll('input.ce'), function (inp) {
       var b = L.binds[+inp.dataset.b];
       var apply = function () { var u = ST.units[b.step]; if (!u) return; b.set(u, inp.value.trim()); ST.checked[b.step] = false; saveProgress(); var d = document.querySelectorAll('#dots .dot')[b.step]; if (d) d.classList.remove('ok'); if (b.step === ST.step) renderStep(); else renderConv(); };
@@ -5246,6 +5262,8 @@ window.OSC_PACKIMG={"Indicate the Vise": "data:image/webp;base64,UklGRrQfAABXRUJ
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
       inp.addEventListener('focus', function () { inp.select(); });
     });
+    [].forEach.call(box.querySelectorAll('.cauto'), function (bn) { bn.onclick = function () { var k = +bn.dataset.i, u = ST.units[k]; if (!u) return; var m = autoFill(u); if (u.fin) autoFill(u, true); ST.clipMsg = { i: k, t: m || 'no numbers for that tool' };
+      ST.checked[k] = false; saveProgress(); var d = document.querySelectorAll('#dots .dot')[k]; if (d) d.classList.remove('ok'); if (k === ST.step) renderStep(); renderConv(); }; });
     [].forEach.call(box.querySelectorAll('.ccopy'), function (bn) { bn.onclick = function () { var k = +bn.dataset.i, u = ST.units[k], c = shapeOf(u);
       if (c) { ST.clip = { s: c, i: k, id: ST.proj.id, from: 'UNo. ' + bn.dataset.n }; ST.clipMsg = { i: k, t: 'copied. Go to another unit and tap PASTE SHAPE' }; } else ST.clipMsg = { i: k, t: 'nothing to copy yet. Fill in the FIG lines first' };
       renderConv(); }; });
@@ -5253,7 +5271,7 @@ window.OSC_PACKIMG={"Indicate the Vise": "data:image/webp;base64,UklGRrQfAABXRUJ
       ST.checked[k] = false; saveProgress(); var d = document.querySelectorAll('#dots .dot')[k]; if (d) d.classList.remove('ok'); if (k === ST.step) renderStep(); renderConv(); }; });
     [].forEach.call(box.querySelectorAll('.cfin'), function (bn) { bn.onclick = function () { var k = +bn.dataset.i, u = ST.units[k]; if (!u) return;
       if (u.fin) delete u.fin; else { var inn = U.inch, want = spareTools().filter(function (q) { return q.type === (u.type === 'face' ? 'face mill' : 'end mill') && /finish|face/.test(q.name); }), rd = (toolOf(u.tool) || {}).dia || 1e9, pick = want.filter(function (q) { return q.dia <= rd + 0.01; })[0] || want[want.length - 1];
-        u.fin = { tool: pick ? String(pick.t) : '', finR: u.type === 'face' ? '0' : String(inn ? 0.254 : 0.25), finZ: String(+Math.min(inn ? 0.127 : 0.12, (num(u.depth, 0) || 1) * 0.4).toFixed(4)), rpm: '', feed: '' }; if (num(u.rpm, 0) > 0) finSpeeds(u); }
+        u.fin = { tool: pick ? String(pick.t) : '', finR: u.type === 'face' ? '0' : String(inn ? 0.254 : 0.25), finZ: String(+Math.min(inn ? 0.127 : 0.12, (num(u.depth, 0) || 1) * 0.4).toFixed(4)), rpm: '', feed: '' }; autoFill(u, true); }
       ST.checked[k] = false; saveProgress(); var d = document.querySelectorAll('#dots .dot')[k]; if (d) d.classList.remove('ok'); if (k === ST.step) renderStep(); renderConv(); }; });
   }
   // ---------- cycle start ----------
